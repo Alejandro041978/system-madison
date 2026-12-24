@@ -30,13 +30,13 @@ export type Recipient = {
 type Lead = {
   id: string; phone: string; name: string | null; email: string | null; stage: string;
   profession: string | null; age: number | null; employment: string | null; specialty_interest: string | null;
-  language: string; consent: boolean; program_interest: string | null;
+  language: string; consent: boolean; program_interest: string | null; institution: string | null;
 };
 type Template = { id: string; key: string; language: string; content_sid: string; body_preview: string | null; active: boolean };
 
 export const CAMPAIGN_COLS = "id, name, bot_key, template_id, variables_map, audience_filter, pitch_notes, daily_limit, status, created_by, created_at, updated_at";
-const LEAD_COLS = "id, phone, name, email, stage, profession, age, employment, specialty_interest, language, consent, program_interest";
-const PERFIL_FILTRABLE = ["profession", "employment", "specialty_interest", "language", "source", "stage"] as const;
+const LEAD_COLS = "id, phone, name, email, stage, profession, age, employment, specialty_interest, language, consent, program_interest, institution";
+const PERFIL_FILTRABLE = ["profession", "employment", "specialty_interest", "language", "source", "stage", "institution"] as const; // institution: convenios (2026-12-24)
 
 const db = () => supabaseAdmin();
 

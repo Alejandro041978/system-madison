@@ -125,3 +125,15 @@ Decisión estructural heredada que **sí** sigue en el código porque cambiarla 
 - `src/lib/enroll.ts` — crear/completar ficha (lista blanca + validación), declarar referencia de pago, decisión del equipo. Matrícula y pasarela por configuración (`MATRICULA_FEE`, `PAYMENT_URL`, `PAYMENT_PROVIDER`); con matrícula 0 la ficha termina sin paso de pago. Programas ofrecidos: `programasComerciales()` lee `academic_programs`. Confirmación de pago manual contra el panel de la pasarela hasta tener webhook.
 - Página pública `/enroll/[token]` prellenada desde el lead; al completar → botón de pago (si hay matrícula configurada) + campo de referencia. El bot de ventas tiene la tool `send_enrollment_form` (solo cuando el prospecto decide inscribirse); al confirmar pago el lead pasa a «inscrito».
 - Bandeja del equipo en `/leads/enrollments` (page_key leads): verificar pago, formalizar en Admisión, anular.
+
+## Listas de interesados por convenio
+
+Las instituciones aliadas entregan listas de interesados con una oferta pactada.
+En **Leads → Importar lista** se sube el CSV (o se pega desde Excel), se indica la
+institución y, la primera vez, la oferta del convenio. Todos los contactos quedan
+enlazados a esa institución; cuando uno escribe por WhatsApp, Antuanet reconoce su
+número, presenta la oferta del convenio y la aplica en lugar de la tarifa general.
+Los convenios se revisan en el panel «Convenios por institución» de la misma
+pantalla; uno inactivo vuelve a la oferta general. Para escribirles primero hace
+falta una plantilla aprobada por Meta y una campaña filtrada por institución en
+**Campañas**. Requiere la migración `supabase/014_convenios.sql`.

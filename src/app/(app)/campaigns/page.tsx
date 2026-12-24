@@ -14,7 +14,7 @@ export default async function CampaignsPage() {
     fetchAll<Campaign>(db.from("campaigns").select(CAMPAIGN_COLS).order("created_at", { ascending: false })),
     db.from("whatsapp_templates").select("id, key, language, content_sid, bot_key, body_preview, active").order("key"),
     fetchAll<{ campaign_id: string; status: string }>(db.from("campaign_recipients").select("campaign_id, status").order("id")),
-    db.from("sales_leads").select("profession, specialty_interest").eq("consent", true),
+    db.from("sales_leads").select("profession, specialty_interest, institution").eq("consent", true),
   ]);
   const stats: Record<string, Record<string, number>> = {};
   for (const r of recs) {
@@ -24,6 +24,7 @@ export default async function CampaignsPage() {
   const opciones = {
     profession: [...new Set((perfiles.data ?? []).map((x) => x.profession).filter(Boolean))].sort() as string[],
     specialty_interest: [...new Set((perfiles.data ?? []).map((x) => x.specialty_interest).filter(Boolean))].sort() as string[],
+    institution: [...new Set((perfiles.data ?? []).map((x) => x.institution).filter(Boolean))].sort() as string[],
   };
 
   return (

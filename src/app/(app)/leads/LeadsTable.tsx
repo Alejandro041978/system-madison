@@ -7,7 +7,7 @@ export type LeadRow = {
   id: string; bot_key: string | null; phone: string; name: string | null; email: string | null;
   program_interest: string | null; prior_studies: string | null; stage: string; qualified: boolean;
   notes: string | null; profession: string | null; age: number | null; employment: string | null;
-  specialty_interest: string | null; consent: boolean; source: string | null; created_at: string; updated_at: string;
+  specialty_interest: string | null; consent: boolean; source: string | null; institution: string | null; created_at: string; updated_at: string;
 };
 
 const STAGES = ["nuevo", "contactable", "calificado", "interesado", "inscrito", "descartado"];
@@ -17,7 +17,8 @@ const COLOR: Record<string, string> = {
 };
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm bg-white";
 
-export function LeadsTable(p: { rows: LeadRow[]; stage: string; conteo: Record<string, number>; canEdit: boolean }) {
+export function LeadsTable(p: { rows: LeadRow[]; stage: string; conteo: Record<string, number>; canEdit: boolean; instituciones: string[]; institution: string }) {
+  const qs = (stage: string, inst: string) => { const u = new URLSearchParams(); if (stage) u.set("stage", stage); if (inst) u.set("institution", inst); const q = u.toString(); return `/leads${q ? `?${q}` : ""}`; };
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [notas, setNotas] = useState<Record<string, string>>({});
@@ -33,13 +34,19 @@ export function LeadsTable(p: { rows: LeadRow[]; stage: string; conteo: Record<s
     <div className="space-y-3">
       {error && <div className="rounded-md bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2">{error}</div>}
       <div className="flex flex-wrap gap-2 text-sm">
-        <button onClick={() => router.push("/leads")} className={`rounded-full px-3 py-1 border ${!p.stage ? "bg-brand text-white border-brand" : "bg-white border-slate-300"}`}>Todos</button>
+        <button onClick={() => router.push(qs("", p.institution))} className={`rounded-full px-3 py-1 border ${!p.stage ? "bg-brand text-white border-brand" : "bg-white border-slate-300"}`}>Todos</button>
         {STAGES.map((s) => (
-          <button key={s} onClick={() => router.push(`/leads?stage=${s}`)}
+          <button key={s} onClick={() => router.push(qs(s, p.institution))}
             className={`rounded-full px-3 py-1 border capitalize ${p.stage === s ? "bg-brand text-white border-brand" : "bg-white border-slate-300"}`}>
             {s}{p.conteo[s] ? ` (${p.conteo[s]})` : ""}
           </button>
         ))}
+        {p.instituciones.length > 0 && (
+          <select className={`${input} ml-auto`} value={p.institution} onChange={(e) => router.push(qs(p.stage, e.target.value))} title="Filtrar por institución / convenio">
+            <option value="">Todas las instituciones</option>
+            {p.instituciones.map((i) => <option key={i} value={i}>{i}</option>)}
+          </select>
+        )}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
@@ -71,6 +78,7 @@ export function LeadsTable(p: { rows: LeadRow[]; stage: string; conteo: Record<s
                   )}
                   {l.prior_studies && <div className="text-xs text-slate-400">{l.prior_studies}</div>}
                   {l.consent && <span className="text-[10px] rounded bg-emerald-50 text-emerald-700 px-1">consentido</span>}
+                {l.institution && <span className="ml-1 text-[10px] rounded bg-plum/10 text-plum px-1" title="Institución / convenio">{l.institution}</span>}
                 </td>
                 <td className="px-3 py-2 w-64">
                   {p.canEdit ? (

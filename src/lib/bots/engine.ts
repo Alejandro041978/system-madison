@@ -5,6 +5,7 @@ import { identificarEstudiante, nombreCompleto, type Student } from "@/lib/stude
 import { buscarConocimiento } from "@/lib/knowledge";
 import { conversar, hayAnthropic } from "@/lib/bots/claude";
 import { marcarRespuestaDeCampana } from "@/lib/campaigns";
+import { convenioDe, bloqueConvenio } from "@/lib/agreements";
 import { crearFicha, textoPagoMatricula } from "@/lib/enroll";
 import { APP_NAME } from "@/lib/config";
 
@@ -104,7 +105,7 @@ async function manejarVentas(bot: Bot, s: Sesion, texto: string): Promise<Respue
   const [conocimiento, campana, leadRes] = await Promise.all([
     buscarConocimiento(bot.key, texto),
     marcarRespuestaDeCampana(bot.key, s.phone).catch(() => ({ pitch: null, campaignName: null })),
-    db().from("sales_leads").select("name, email, profession, age, employment, specialty_interest, language, program_interest, stage").eq("bot_key", bot.key).eq("phone", s.phone).maybeSingle(),
+    db().from("sales_leads").select("name, email, profession, age, employment, specialty_interest, language, program_interest, stage, institution").eq("bot_key", bot.key).eq("phone", s.phone).maybeSingle(),
   ]);
   let perfil = "";
   const lead = leadRes.data;
@@ -118,6 +119,9 @@ async function manejarVentas(bot: Bot, s: Sesion, texto: string): Promise<Respue
 
 PERFIL DEL CONTACTO (úsalo para personalizar; no recites la lista): ${datos}.`;
   }
+  // Convenios (2026-12-24): si el contacto viene de la lista de una
+  // institución, el bot ofrece la oferta pactada en lugar de la general.
+  if (lead?.institution) perfil += bloqueConvenio(lead.institution, await convenioDe(lead.institution));
   if (campana.campaignName) {
     perfil += `
 

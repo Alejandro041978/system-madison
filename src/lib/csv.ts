@@ -4,7 +4,15 @@
  * de conocimiento (2026-12-24, banco de Antuanet: 92 preguntas con respuestas
  * que contienen comas y URLs).
  */
-export function parseCsv(texto: string): string[][] {
+/** Separador más probable de la primera línea: tabulador (pegado desde Excel), punto y coma (Excel en español) o coma. */
+export function detectarSeparador(texto: string): string {
+  const linea = texto.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
+  if (linea.includes("\t")) return "\t";
+  if (linea.includes(";") && !linea.includes(",")) return ";";
+  return ",";
+}
+
+export function parseCsv(texto: string, sep: string = detectarSeparador(texto)): string[][] {
   const filas: string[][] = [];
   let fila: string[] = [];
   let campo = "";
@@ -19,7 +27,7 @@ export function parseCsv(texto: string): string[][] {
       continue;
     }
     if (c === '"') entreComillas = true;
-    else if (c === ",") { fila.push(campo); campo = ""; }
+    else if (c === sep) { fila.push(campo); campo = ""; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && t[i + 1] === "\n") i++;
       fila.push(campo); campo = "";

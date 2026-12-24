@@ -12,7 +12,7 @@ const ESTADO: Record<string, string> = { borrador: "bg-slate-100 text-slate-700"
 
 export function CampaignsPanel(p: {
   campanas: Campaign[]; templates: TemplateRow[]; stats: Record<string, Record<string, number>>;
-  opciones: { profession: string[]; specialty_interest: string[] }; canEdit: boolean;
+  opciones: { profession: string[]; specialty_interest: string[]; institution: string[] }; canEdit: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +20,7 @@ export function CampaignsPanel(p: {
   const [showNew, setShowNew] = useState(false);
   const [showTpl, setShowTpl] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [f, setF] = useState({ name: "", template_id: "", pitch_notes: "", daily_limit: "50", variables_map: '{"1":"name"}', profession: [] as string[], specialty_interest: [] as string[] });
+  const [f, setF] = useState({ name: "", template_id: "", pitch_notes: "", daily_limit: "50", variables_map: '{"1":"name"}', profession: [] as string[], specialty_interest: [] as string[], institution: [] as string[] });
   const [tpl, setTpl] = useState({ key: "", content_sid: "", language: "es", body_preview: "" });
 
   async function call(url: string, method: string, body: unknown): Promise<Record<string, unknown> | null> {
@@ -39,6 +39,7 @@ export function CampaignsPanel(p: {
     const audience_filter: Record<string, string[]> = {};
     if (f.profession.length) audience_filter.profession = f.profession;
     if (f.specialty_interest.length) audience_filter.specialty_interest = f.specialty_interest;
+    if (f.institution.length) audience_filter.institution = f.institution;
     const r = await call("/api/campaigns", "POST", { name: f.name, template_id: f.template_id || null, pitch_notes: f.pitch_notes, daily_limit: f.daily_limit, variables_map: vmap, audience_filter });
     if (r) { setShowNew(false); setF({ ...f, name: "", pitch_notes: "" }); setAviso("Campaña creada en borrador."); }
   }
@@ -108,13 +109,14 @@ export function CampaignsPanel(p: {
           </div>
           <label className="block"><div className="text-slate-600 mb-1">Guión para el bot (qué ofrece esta campaña y a quién)</div>
             <textarea rows={2} className={`${input} w-full`} placeholder="Ej.: Ofrecemos el Máster en Economía de la Salud a profesionales sanitarios; destacar modalidad online y becas." value={f.pitch_notes} onChange={(e) => setF({ ...f, pitch_notes: e.target.value })} /></label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
+            <Filtro titulo="Filtrar por institución / convenio" opciones={p.opciones.institution} sel={f.institution} onChange={(v) => setF({ ...f, institution: v })} />
             <Filtro titulo="Filtrar por profesión (vacío = todas)" opciones={p.opciones.profession} sel={f.profession} onChange={(v) => setF({ ...f, profession: v })} />
             <Filtro titulo="Filtrar por especialidad de interés" opciones={p.opciones.specialty_interest} sel={f.specialty_interest} onChange={(v) => setF({ ...f, specialty_interest: v })} />
           </div>
           <label className="block"><div className="text-slate-600 mb-1">Variables de la plantilla → campo del contacto (JSON)</div>
             <input className={`${input} w-full font-mono`} value={f.variables_map} onChange={(e) => setF({ ...f, variables_map: e.target.value })} />
-            <div className="text-xs text-slate-400 mt-0.5">Campos: name, profession, employment, specialty_interest, program_interest, source</div></label>
+            <div className="text-xs text-slate-400 mt-0.5">Campos: name, profession, employment, specialty_interest, program_interest, source, institution</div></label>
           <div className="flex gap-3 justify-end">
             <button type="button" onClick={() => setShowNew(false)} className="text-slate-500 hover:underline">Cancelar</button>
             <button className="rounded-md bg-brand text-white px-3 py-1.5">Crear (borrador)</button>
