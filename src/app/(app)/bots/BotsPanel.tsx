@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Pencil, Trash2, RefreshCw, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, RefreshCw, Search, Upload } from "lucide-react";
+import { parseCsv, normalizarCabecera } from "@/lib/csv";
 import type { Articulo, Resultado } from "@/lib/knowledge";
 
 export type BotRow = { key: string; name: string; role: string; prompt: string; twilio_number: string | null; active: boolean };
@@ -18,6 +19,8 @@ export function BotsPanel(p: { bots: BotRow[]; selected: string; articulos: Arti
   const [editPrompt, setEditPrompt] = useState(false);
   const [prompt, setPrompt] = useState(bot?.prompt ?? "");
   const [numero, setNumero] = useState(bot?.twilio_number ?? "");
+  const [nombre, setNombre] = useState(bot?.name ?? "");
+  const fileRef = useRef<HTMLInputElement>(null);
   const [showNew, setShowNew] = useState(false);
   const [art, setArt] = useState({ title: "", category: "", content: "" });
   const [editArt, setEditArt] = useState<Articulo | null>(null);
@@ -51,12 +54,48 @@ export function BotsPanel(p: { bots: BotRow[]; selected: string; articulos: Arti
     setPrueba(json.prueba ?? []);
   }
 
+  /**
+   * Importa un CSV al conocimiento del bot. Cabeceras aceptadas (en cualquier
+   * orden): pregunta|title, respuesta|content, categoria|category y, opcional,
+   * url_fuente|fuente|url, que se añade al final del contenido como "Fuente:"
+   * para que el bot pueda dar el enlace. Lotes de 100 (límite del API).
+   */
+  async function importarCsv(file: File) {
+    if (!bot) return;
+    setError(null); setAviso(null);
+    const filas = parseCsv(await file.text());
+    if (filas.length < 2) { setError("El CSV está vacío o solo tiene cabecera."); return; }
+    const cab = filas[0].map(normalizarCabecera);
+    const col = (...nombres: string[]) => { for (const n of nombres) { const i = cab.indexOf(n); if (i >= 0) return i; } return -1; };
+    const iT = col("pregunta", "title", "titulo"), iC = col("respuesta", "content", "contenido"), iCat = col("categoria", "category"), iU = col("url_fuente", "fuente", "url");
+    if (iT < 0 || iC < 0) { setError("El CSV necesita las columnas «pregunta» y «respuesta» (o «title» y «content»)."); return; }
+    const items = filas.slice(1).map((f) => {
+      const url = iU >= 0 ? (f[iU] ?? "").trim() : "";
+      const content = (f[iC] ?? "").trim() + (url ? `\nFuente: ${url}` : "");
+      return { title: (f[iT] ?? "").trim(), content, category: iCat >= 0 ? (f[iCat] ?? "").trim() : "" };
+    }).filter((x) => x.title && x.content);
+    if (!confirm(`Se van a crear ${items.length} artículos en «${bot.name}». ¿Continuar?`)) return;
+    setBusy(true);
+    let creados = 0; const errores: string[] = [];
+    for (let i = 0; i < items.length; i += 100) {
+      const res = await fetch("/api/bots/knowledge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bot_key: bot.key, items: items.slice(i, i + 100) }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok && !json.creados?.length) { errores.push(json.error ?? `Error ${res.status}`); break; }
+      creados += json.creados?.length ?? 0;
+      errores.push(...(json.errores ?? []));
+    }
+    setBusy(false);
+    router.refresh();
+    if (errores.length) setError(`${creados} artículos creados. Errores (${errores.length}): ${errores.slice(0, 5).join(" · ")}${errores.length > 5 ? " …" : ""}`);
+    else setAviso(`${creados} artículos importados e indexados.`);
+  }
+
   return (
     <div className="grid grid-cols-[240px_1fr] gap-6">
       <div className="space-y-1">
         {p.bots.map((b) => (
-          <button key={b.key} onClick={() => { router.push(`/bots?bot=${b.key}`); setPrueba(null); setEditPrompt(false); setPrompt(""); }}
-            className={`w-full text-left rounded-md px-3 py-2 text-sm border ${b.key === p.selected ? "bg-sky-50 border-plum/20 text-plum-dark" : "bg-white border-slate-200 hover:bg-slate-50"} ${b.active ? "" : "opacity-60"}`}>
+          <button key={b.key} onClick={() => { router.push(`/bots?bot=${b.key}`); setPrueba(null); setEditPrompt(false); setPrompt(""); setNombre(""); }}
+            className={`w-full text-left rounded-md px-3 py-2 text-sm border ${b.key === p.selected ? "bg-brand-soft border-plum/20 text-plum-dark" : "bg-white border-slate-200 hover:bg-slate-50"} ${b.active ? "" : "opacity-60"}`}>
             <div className="font-medium">{b.name}</div>
             <div className="text-xs text-slate-500">{ROL[b.role] ?? b.role} · {b.twilio_number ?? "sin número"}{!b.active && " · inactivo"}</div>
           </button>
@@ -77,6 +116,13 @@ export function BotsPanel(p: { bots: BotRow[]; selected: string; articulos: Arti
                 </label>
               )}
             </div>
+            {p.canEdit && (
+              <div className="flex items-end gap-2">
+                <label className="text-sm w-56"><div className="text-slate-600 mb-1">Nombre del bot</div>
+                  <input className={`${input} w-full`} placeholder="Antuanet" defaultValue={bot.name} onChange={(e) => setNombre(e.target.value)} /></label>
+                <button onClick={() => guardarBot({ name: nombre.trim() || bot.name })} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm">Guardar</button>
+              </div>
+            )}
             {p.canEdit && (
               <div className="flex items-end gap-2">
                 <label className="text-sm flex-1"><div className="text-slate-600 mb-1">Número de WhatsApp (Twilio, formato whatsapp:+34…)</div>
@@ -110,6 +156,8 @@ export function BotsPanel(p: { bots: BotRow[]; selected: string; articulos: Arti
                 <div className="flex gap-3">
                   <button onClick={async () => { const r = await call("/api/bots/knowledge/reindex", "POST", { bot_key: bot.key }); if (r) setAviso(`Reindexado: ${r.articulos} artículos, ${r.conEmbedding}/${r.chunks} trozos con embedding.`); }}
                     disabled={busy} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:underline"><RefreshCw className="h-3.5 w-3.5" /> Reindexar todo</button>
+                  <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importarCsv(f); e.target.value = ""; }} />
+                  <button onClick={() => fileRef.current?.click()} disabled={busy} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:underline" title="CSV con columnas pregunta, respuesta, categoria y url_fuente"><Upload className="h-3.5 w-3.5" /> Importar CSV</button>
                   {!showNew && <button onClick={() => setShowNew(true)} className="inline-flex items-center gap-1 text-sm text-plum hover:underline"><Plus className="h-4 w-4" /> Nuevo artículo</button>}
                 </div>
               )}
