@@ -6,6 +6,7 @@ import { buscarConocimiento } from "@/lib/knowledge";
 import { conversar, hayAnthropic } from "@/lib/bots/claude";
 import { marcarRespuestaDeCampana } from "@/lib/campaigns";
 import { convenioDe, bloqueConvenio } from "@/lib/agreements";
+import { esBaja, procesarBaja, MENSAJE_BAJA } from "@/lib/bots/optout";
 import { crearFicha, textoPagoMatricula } from "@/lib/enroll";
 import { APP_NAME } from "@/lib/config";
 
@@ -383,7 +384,13 @@ export async function procesarMensaje(bot: Bot, phone: string, texto: string, no
   const entrada = notaMedia ? `${texto}\n${notaMedia}`.trim() : texto;
   let respuesta: Respuesta;
   try {
-    if (bot.role === "ventas") respuesta = await manejarVentas(bot, s, entrada);
+    // BAJA (2026-12-26): en ventas y retención, una petición explícita de no
+    // recibir más mensajes se atiende antes del modelo y revoca el consentimiento.
+    if ((bot.role === "ventas" || bot.role === "retencion") && esBaja(texto)) {
+      const r = await procesarBaja(bot.key, s.phone);
+      console.info(`[bot:${bot.key}] baja de ${s.phone.slice(0, 6)}… (${r.excluidos} envíos pendientes excluidos)`);
+      respuesta = { textos: [MENSAJE_BAJA] };
+    } else if (bot.role === "ventas") respuesta = await manejarVentas(bot, s, entrada);
     else if (bot.role === "soporte") respuesta = await manejarSoporte(bot, s, entrada);
     else if (bot.role === "retencion") respuesta = await manejarRetencion(bot, s, entrada);
     else respuesta = await manejarInbox(bot, s, entrada);

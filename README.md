@@ -139,3 +139,8 @@ pantalla; uno inactivo vuelve a la oferta general. Para escribirles primero hace
 aprobación y consulta su estado; al aprobarse, se crea una campaña filtrada por
 institución y el envío sale solo con tope diario. Requiere las migraciones
 `supabase/014_convenios.sql` y `supabase/015_plantillas_aprobacion.sql`.
+
+Baja automática: si un contacto responde «BAJA», «stop», «no me escriban» o
+similar al bot de ventas o al de retención, el ERP revoca su consentimiento, lo
+pasa a descartado, excluye sus envíos pendientes y se despide. Queda anotado en
+su ficha de Leads; solo se reactiva a mano.
