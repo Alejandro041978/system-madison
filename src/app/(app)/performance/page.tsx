@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { guardPage } from "@/lib/api-guard";
 import { metricasVentas, type SerieDia } from "@/lib/performance";
+import { supabaseAdmin } from "@/lib/supabase/server";
 
 export const metadata = { title: "Desempeño de ventas" };
 export const dynamic = "force-dynamic";
@@ -15,7 +16,12 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
   await guardPage("performance", "/performance");
   const sp = await searchParams;
   const dias = [7, 30, 90].includes(Number(sp.days)) ? Number(sp.days) : 30;
-  const m = await metricasVentas(dias);
+  // 2026-12-26: el nombre del bot sale de /bots (en Madison OK se llama Antuanet), nunca fijo en pantalla.
+  const [m, botVentas] = await Promise.all([
+    metricasVentas(dias),
+    supabaseAdmin().from("bots").select("name").eq("role", "ventas").eq("active", true).order("key").limit(1).maybeSingle(),
+  ]);
+  const nombreBot = botVentas.data?.name ?? "El bot de ventas";
   const pct = (n: number, d: number) => d > 0 ? `${Math.round((n / d) * 100)} %` : "—";
 
   return (
@@ -29,7 +35,7 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
           ))}
         </div>
       </div>
-      <p className="text-sm text-slate-500 mb-5">Desde el {m.desde}. Ana atiende, califica y cierra; aquí se ve cuánto y cómo.</p>
+      <p className="text-sm text-slate-500 mb-5">Desde el {m.desde}. {nombreBot} atiende, califica y cierra; aquí se ve cuánto y cómo.</p>
 
       {!m.embudoCierra && (
         <div className="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 font-medium">
@@ -78,7 +84,7 @@ export default async function PerformancePage({ searchParams }: PageProps<"/perf
 
         <Panel titulo="Fichas de inscripción (histórico)">
           <div className="space-y-2 text-sm">
-            <FilaFicha label="Enviadas por Ana" n={m.fichas.enviadas} base={m.fichas.enviadas} />
+            <FilaFicha label={`Enviadas por ${nombreBot}`} n={m.fichas.enviadas} base={m.fichas.enviadas} />
             <FilaFicha label="Completadas" n={m.fichas.completadas} base={m.fichas.enviadas} />
             <FilaFicha label="Pagadas" n={m.fichas.pagadas} base={m.fichas.enviadas} destaca />
             <FilaFicha label="Formalizadas en Admisión" n={m.fichas.formalizadas} base={m.fichas.enviadas} />
