@@ -18,6 +18,7 @@ Migraciones en orden numérico. Se ejecutan a mano en el **SQL Editor** del pane
 | 12 | `012_delivery_status.sql` | Estado de entrega de los envíos de campaña (Twilio) |
 | 13 | `013_invitaciones.sql` | Rastro de invitaciones de acceso en `hr_employees` |
 | 14 | `014_convenios.sql` | Convenios por institución (`agreements`) y `sales_leads.institution` para las listas de interesados |
+| 15 | `015_plantillas_aprobacion.sql` | Estado de aprobación de Meta en `whatsapp_templates` (plantillas creadas desde el ERP) |
 | … | `00N_*.sql` | Migraciones siguientes, en orden |
 | siempre al final | `rls_lockdown.sql` | Blinda todo `public` (RLS + REVOKE anon/authenticated). **Se vuelve a ejecutar después de cada migración.** Idempotente. |
 

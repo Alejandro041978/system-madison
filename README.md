@@ -134,6 +134,8 @@ institución y, la primera vez, la oferta del convenio. Todos los contactos qued
 enlazados a esa institución; cuando uno escribe por WhatsApp, Antuanet reconoce su
 número, presenta la oferta del convenio y la aplica en lugar de la tarifa general.
 Los convenios se revisan en el panel «Convenios por institución» de la misma
-pantalla; uno inactivo vuelve a la oferta general. Para escribirles primero hace
-falta una plantilla aprobada por Meta y una campaña filtrada por institución en
-**Campañas**. Requiere la migración `supabase/014_convenios.sql`.
+pantalla; uno inactivo vuelve a la oferta general. Para escribirles primero hace falta una plantilla aprobada por Meta: en
+**Campañas → Plantillas de apertura** el ERP la crea en Twilio, la envía a
+aprobación y consulta su estado; al aprobarse, se crea una campaña filtrada por
+institución y el envío sale solo con tope diario. Requiere las migraciones
+`supabase/014_convenios.sql` y `supabase/015_plantillas_aprobacion.sql`.

@@ -78,3 +78,57 @@ export async function enviarWhatsApp(p: { to: string; from: string; body?: strin
     return { ok: false, error: (e as Error).message };
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────
+ * PLANTILLAS (Twilio Content API, 2026-12-26)
+ * Crear la plantilla y pedir la aprobación de Meta desde el ERP, para no
+ * depender del panel de Twilio. Credenciales solo en variables de entorno.
+ * ──────────────────────────────────────────────────────────────────── */
+
+function authTwilio(): { ok: true; headers: Record<string, string> } | { ok: false; error: string } {
+  const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN;
+  if (!sid || !token) return { ok: false, error: "Twilio sin configurar" };
+  return { ok: true, headers: { Authorization: "Basic " + Buffer.from(`${sid}:${token}`).toString("base64"), "Content-Type": "application/json" } };
+}
+
+/** Crea una plantilla de texto. `variables` son valores de ejemplo por posición ({"1":"María"}), exigidos por Meta para revisar. */
+export async function crearPlantilla(p: { nombre: string; body: string; language: string; variables: Record<string, string> }): Promise<{ ok: boolean; sid?: string; error?: string }> {
+  const a = authTwilio();
+  if (!a.ok) return { ok: false, error: a.error };
+  try {
+    const res = await fetch("https://content.twilio.com/v1/Content", {
+      method: "POST", headers: a.headers,
+      body: JSON.stringify({ friendly_name: p.nombre, language: p.language, variables: p.variables, types: { "twilio/text": { body: p.body } } }),
+    });
+    const json = await res.json();
+    if (!res.ok) return { ok: false, error: `${json.code ?? res.status}: ${json.message ?? "error de Twilio"}` };
+    return { ok: true, sid: json.sid };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** Envía la plantilla a aprobación de WhatsApp (Meta). `name`: minúsculas, dígitos y guion bajo. */
+export async function solicitarAprobacion(contentSid: string, name: string, category: "MARKETING" | "UTILITY"): Promise<{ ok: boolean; status?: string; error?: string }> {
+  const a = authTwilio();
+  if (!a.ok) return { ok: false, error: a.error };
+  try {
+    const res = await fetch(`https://content.twilio.com/v1/Content/${contentSid}/ApprovalRequests/whatsapp`, {
+      method: "POST", headers: a.headers, body: JSON.stringify({ name, category }),
+    });
+    const json = await res.json();
+    if (!res.ok) return { ok: false, error: `${json.code ?? res.status}: ${json.message ?? "error de Twilio"}` };
+    return { ok: true, status: json.status ?? "pending" };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}
+
+/** Estado actual de la aprobación (pending | approved | rejected | paused | disabled) y motivo si lo hay. */
+export async function estadoAprobacion(contentSid: string): Promise<{ ok: boolean; status?: string; reason?: string | null; error?: string }> {
+  const a = authTwilio();
+  if (!a.ok) return { ok: false, error: a.error };
+  try {
+    const res = await fetch(`https://content.twilio.com/v1/Content/${contentSid}/ApprovalRequests`, { headers: a.headers });
+    const json = await res.json();
+    if (!res.ok) return { ok: false, error: `${json.code ?? res.status}: ${json.message ?? "error de Twilio"}` };
+    const wa = json.whatsapp ?? {};
+    return { ok: true, status: wa.status ?? "unsubmitted", reason: wa.rejection_reason ?? null };
+  } catch (e) { return { ok: false, error: (e as Error).message }; }
+}

@@ -12,7 +12,7 @@ export default async function CampaignsPage() {
   const db = supabaseAdmin();
   const [campanas, templates, recs, perfiles] = await Promise.all([
     fetchAll<Campaign>(db.from("campaigns").select(CAMPAIGN_COLS).order("created_at", { ascending: false })),
-    db.from("whatsapp_templates").select("id, key, language, content_sid, bot_key, body_preview, active").order("key"),
+    db.from("whatsapp_templates").select("id, key, language, content_sid, bot_key, body_preview, active, approval_status, approval_reason, approval_checked_at").order("key"),
     fetchAll<{ campaign_id: string; status: string }>(db.from("campaign_recipients").select("campaign_id, status").order("id")),
     db.from("sales_leads").select("profession, specialty_interest, institution").eq("consent", true),
   ]);

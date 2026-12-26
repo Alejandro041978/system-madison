@@ -125,8 +125,10 @@ export async function despacharCampana(c: Campaign, dry: boolean): Promise<Resul
   const { data: bot } = await db().from("bots").select("key, twilio_number, active").eq("key", c.bot_key).maybeSingle();
   if (!bot?.active || !bot.twilio_number) { out.detalleErrores.push("El bot no está activo o no tiene número"); return out; }
   if (!c.template_id) { out.detalleErrores.push("La campaña no tiene plantilla"); return out; }
-  const { data: tpl } = await db().from("whatsapp_templates").select("id, key, language, content_sid, body_preview, active").eq("id", c.template_id).maybeSingle();
+  const { data: tpl } = await db().from("whatsapp_templates").select("id, key, language, content_sid, body_preview, active, approval_status").eq("id", c.template_id).maybeSingle();
   if (!tpl?.active) { out.detalleErrores.push("La plantilla no existe o está inactiva"); return out; }
+  // 2026-12-26: una plantilla creada desde el ERP solo sale cuando Meta la aprobó (las registradas a mano no traen estado).
+  if (tpl.approval_status && tpl.approval_status !== "approved") { out.detalleErrores.push(`La plantilla «${tpl.key}» está en estado «${tpl.approval_status}», no aprobada`); return out; }
 
   const pendientes = await fetchAll<Recipient>(
     db().from("campaign_recipients").select("id, campaign_id, lead_id, status, sent_at, message_sid, error_detail, responded_at")

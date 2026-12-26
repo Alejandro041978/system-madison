@@ -2,10 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Send, Users } from "lucide-react";
+import { Plus, Send, Users, RefreshCw } from "lucide-react";
 import type { Campaign } from "@/lib/campaigns";
 
-export type TemplateRow = { id: string; key: string; language: string; content_sid: string; bot_key: string | null; body_preview: string | null; active: boolean };
+export type TemplateRow = { id: string; key: string; language: string; content_sid: string; bot_key: string | null; body_preview: string | null; active: boolean; approval_status: string | null; approval_reason: string | null; approval_checked_at: string | null };
+
+const ESTADO_APROBACION: Record<string, { label: string; cls: string }> = {
+  approved: { label: "aprobada por Meta", cls: "bg-emerald-100 text-emerald-800" },
+  pending: { label: "pendiente de Meta", cls: "bg-amber-100 text-amber-800" },
+  received: { label: "pendiente de Meta", cls: "bg-amber-100 text-amber-800" },
+  rejected: { label: "rechazada por Meta", cls: "bg-red-100 text-red-800" },
+  paused: { label: "pausada por Meta", cls: "bg-red-100 text-red-800" },
+  disabled: { label: "deshabilitada por Meta", cls: "bg-red-100 text-red-800" },
+  unsubmitted: { label: "sin enviar a aprobación", cls: "bg-slate-100 text-slate-700" },
+};
 
 const input = "rounded-md border border-slate-300 px-2 py-1.5 text-sm bg-white";
 const ESTADO: Record<string, string> = { borrador: "bg-slate-100 text-slate-700", activa: "bg-emerald-100 text-emerald-800", pausada: "bg-amber-100 text-amber-800", terminada: "bg-plum/10 text-plum-dark" };
@@ -21,7 +31,8 @@ export function CampaignsPanel(p: {
   const [showTpl, setShowTpl] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [f, setF] = useState({ name: "", template_id: "", pitch_notes: "", daily_limit: "50", variables_map: '{"1":"name"}', profession: [] as string[], specialty_interest: [] as string[], institution: [] as string[] });
-  const [tpl, setTpl] = useState({ key: "", content_sid: "", language: "es", body_preview: "" });
+  const [tpl, setTpl] = useState({ key: "", content_sid: "", language: "es", body_preview: "", category: "MARKETING" });
+  const [modoTpl, setModoTpl] = useState<"crear" | "registrar">("crear");
 
   async function call(url: string, method: string, body: unknown): Promise<Record<string, unknown> | null> {
     setError(null); setAviso(null);
@@ -69,28 +80,66 @@ export function CampaignsPanel(p: {
       {p.canEdit && (
         <div className="flex gap-3">
           {!showNew && <button onClick={() => { setShowNew(true); setShowTpl(false); }} className="inline-flex items-center gap-1.5 rounded-md bg-brand text-white px-3 py-1.5 text-sm hover:bg-brand-dark"><Plus className="h-4 w-4" /> Nueva campaña</button>}
-          {!showTpl && <button onClick={() => { setShowTpl(true); setShowNew(false); }} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50">Registrar plantilla aprobada</button>}
+          {!showTpl && <button onClick={() => { setShowTpl(true); setShowNew(false); }} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50">Plantillas de apertura</button>}
         </div>
       )}
 
       {showTpl && (
-        <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-2 text-sm">
-          <div className="font-medium">Registrar plantilla de WhatsApp</div>
-          <p className="text-xs text-slate-500">La plantilla se crea y aprueba en Twilio (Content Template Builder); aquí solo registras su ContentSid (HX…) y el texto aprobado con sus huecos {"{{1}}"}, {"{{2}}"}…</p>
+        <div className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 text-sm">
+          <div className="flex items-center justify-between">
+            <div className="font-medium">Plantillas de apertura de WhatsApp</div>
+            <div className="flex gap-1 text-xs">
+              <button type="button" onClick={() => setModoTpl("crear")} className={`rounded-full px-2.5 py-0.5 border ${modoTpl === "crear" ? "bg-brand text-white border-brand" : "bg-white border-slate-300"}`}>Crear y enviar a aprobación</button>
+              <button type="button" onClick={() => setModoTpl("registrar")} className={`rounded-full px-2.5 py-0.5 border ${modoTpl === "registrar" ? "bg-brand text-white border-brand" : "bg-white border-slate-300"}`}>Registrar una ya aprobada</button>
+            </div>
+          </div>
+          {modoTpl === "crear" ? (
+            <p className="text-xs text-slate-500">El ERP crea la plantilla en Twilio y la envía a aprobación de Meta (suele tardar de minutos a 24 h). Usa {"{{1}}"} para el nombre del contacto. Meta rechaza textos engañosos o sin forma de darse de baja.</p>
+          ) : (
+            <p className="text-xs text-slate-500">Para una plantilla creada y aprobada en el panel de Twilio: pega su ContentSid (HX…) y el texto aprobado con sus huecos {"{{1}}"}, {"{{2}}"}…</p>
+          )}
           <div className="grid grid-cols-3 gap-2">
-            <input placeholder="key (ej. apertura_mba)" className={input} value={tpl.key} onChange={(e) => setTpl({ ...tpl, key: e.target.value })} />
-            <input placeholder="ContentSid HX…" className={`${input} font-mono`} value={tpl.content_sid} onChange={(e) => setTpl({ ...tpl, content_sid: e.target.value })} />
+            <input placeholder="key (ej. convenio_neumann)" className={input} value={tpl.key} onChange={(e) => setTpl({ ...tpl, key: e.target.value })} />
+            {modoTpl === "registrar"
+              ? <input placeholder="ContentSid HX…" className={`${input} font-mono`} value={tpl.content_sid} onChange={(e) => setTpl({ ...tpl, content_sid: e.target.value })} />
+              : <select className={input} value={tpl.category} onChange={(e) => setTpl({ ...tpl, category: e.target.value })}><option value="MARKETING">Marketing (ofertas, promociones)</option><option value="UTILITY">Utilidad (avisos de un trámite)</option></select>}
             <input placeholder="idioma" className={input} value={tpl.language} onChange={(e) => setTpl({ ...tpl, language: e.target.value })} />
           </div>
-          <textarea rows={3} placeholder="Texto aprobado, ej.: Hola {{1}}, soy Ana de la escuela…" className={`${input} w-full`} value={tpl.body_preview} onChange={(e) => setTpl({ ...tpl, body_preview: e.target.value })} />
+          <textarea rows={4} placeholder="Hola {{1}}, soy Antuanet, de Madison OK…" className={`${input} w-full`} value={tpl.body_preview} onChange={(e) => setTpl({ ...tpl, body_preview: e.target.value })} />
           <div className="flex gap-3 justify-end">
             <button onClick={() => setShowTpl(false)} className="text-slate-500 hover:underline">Cancelar</button>
-            <button onClick={async () => { if (await call("/api/campaigns/templates", "POST", tpl)) { setShowTpl(false); setTpl({ key: "", content_sid: "", language: "es", body_preview: "" }); } }}
-              disabled={!tpl.key || !tpl.content_sid} className="rounded-md bg-brand text-white px-3 py-1 disabled:opacity-50">Guardar</button>
+            <button onClick={async () => {
+              const body = modoTpl === "crear" ? { key: tpl.key, body_preview: tpl.body_preview, language: tpl.language, category: tpl.category, submit: true } : tpl;
+              if (modoTpl === "crear" && !confirm(`Se creará la plantilla «${tpl.key}» en Twilio y se enviará a aprobación de Meta. ¿Continuar?`)) return;
+              setBusy("tpl");
+              const r = await call("/api/campaigns/templates", "POST", body);
+              setBusy(null);
+              if (r) { setTpl({ key: "", content_sid: "", language: "es", body_preview: "", category: "MARKETING" }); setAviso(modoTpl === "crear" ? `Plantilla «${r.key}» creada en Twilio y enviada a aprobación (estado: ${r.approval_status}). Pulsa «Consultar estado» más tarde.` : "Plantilla registrada."); }
+            }}
+              disabled={busy === "tpl" || !tpl.key || !tpl.body_preview || (modoTpl === "registrar" && !tpl.content_sid)} className="rounded-md bg-brand text-white px-3 py-1 disabled:opacity-50">
+              {busy === "tpl" ? "Enviando…" : modoTpl === "crear" ? "Crear y enviar a aprobación" : "Guardar"}
+            </button>
           </div>
           {p.templates.length > 0 && (
-            <ul className="border-t border-slate-100 pt-2 text-xs text-slate-600 space-y-1">
-              {p.templates.map((t) => <li key={t.id}><span className="font-mono">{t.key}</span> ({t.language}) · {t.content_sid.slice(0, 12)}… {t.active ? "" : "· inactiva"}</li>)}
+            <ul className="border-t border-slate-100 pt-2 text-xs text-slate-600 space-y-1.5">
+              {p.templates.map((t) => {
+                const est = t.approval_status ? (ESTADO_APROBACION[t.approval_status] ?? { label: t.approval_status, cls: "bg-slate-100 text-slate-700" }) : null;
+                return (
+                  <li key={t.id} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="font-mono">{t.key}</span> ({t.language}) · {t.content_sid.slice(0, 12)}…
+                      {est && <span className={`ml-2 rounded px-1.5 py-0.5 ${est.cls}`}>{est.label}</span>}
+                      {!t.active && " · inactiva"}
+                      {t.approval_reason && <div className="text-red-700">Motivo: {t.approval_reason}</div>}
+                      {t.body_preview && <div className="text-slate-400 truncate">{t.body_preview}</div>}
+                    </div>
+                    {p.canEdit && t.approval_status && t.approval_status !== "approved" && (
+                      <button onClick={async () => { setBusy(t.id); const r = await call("/api/campaigns/templates", "PATCH", { id: t.id, action: "refresh" }); setBusy(null); if (r) setAviso(`«${t.key}»: ${ESTADO_APROBACION[String(r.approval_status)]?.label ?? r.approval_status}.`); }}
+                        disabled={busy === t.id} className="shrink-0 inline-flex items-center gap-1 text-plum hover:underline"><RefreshCw className="h-3 w-3" /> Consultar estado</button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
@@ -103,7 +152,7 @@ export function CampaignsPanel(p: {
             <label><div className="text-slate-600 mb-1">Plantilla de apertura</div>
               <select className={`${input} w-full`} value={f.template_id} onChange={(e) => setF({ ...f, template_id: e.target.value })}>
                 <option value="">— Elegir después —</option>
-                {p.templates.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.key} ({t.language})</option>)}
+                {p.templates.filter((t) => t.active && (!t.approval_status || t.approval_status === "approved")).map((t) => <option key={t.id} value={t.id}>{t.key} ({t.language})</option>)}
               </select></label>
             <label><div className="text-slate-600 mb-1">Tope de envíos/día</div><input type="number" min={1} max={1000} className={`${input} w-full`} value={f.daily_limit} onChange={(e) => setF({ ...f, daily_limit: e.target.value })} /></label>
           </div>
