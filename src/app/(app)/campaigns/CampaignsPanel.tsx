@@ -184,7 +184,17 @@ export function CampaignsPanel(p: {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium">{c.name}</span>
                     <span className={`rounded px-1.5 py-0.5 text-xs ${ESTADO[c.status]}`}>{c.status}</span>
-                    <span className="text-xs text-slate-500">plantilla: {t ? `${t.key} (${t.language})` : "— sin plantilla —"} · tope {c.daily_limit}/día</span>
+                    {p.canEdit && c.status !== "terminada" && c.status !== "activa" ? (
+                      // 2026-12-26: la plantilla suele aprobarse DESPUÉS de crear la campaña en borrador; se asigna aquí.
+                      <select className="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-xs" value={c.template_id ?? ""} title="Plantilla de apertura"
+                        onChange={(e) => call("/api/campaigns", "PATCH", { id: c.id, template_id: e.target.value || null })}>
+                        <option value="">— sin plantilla —</option>
+                        {p.templates.filter((x) => x.active && (!x.approval_status || x.approval_status === "approved")).map((x) => <option key={x.id} value={x.id}>{x.key} ({x.language})</option>)}
+                      </select>
+                    ) : (
+                      <span className="text-xs text-slate-500">plantilla: {t ? `${t.key} (${t.language})` : "— sin plantilla —"}</span>
+                    )}
+                    <span className="text-xs text-slate-500">· tope {c.daily_limit}/día</span>
                   </div>
                   {c.pitch_notes && <p className="mt-1 text-xs text-slate-600">{c.pitch_notes}</p>}
                   <div className="mt-1.5 flex gap-2 text-xs">
