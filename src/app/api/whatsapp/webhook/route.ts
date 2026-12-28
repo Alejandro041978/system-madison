@@ -30,7 +30,17 @@ export async function POST(req: Request) {
   }
 
   const to = params.To ?? "";
-  const from = (params.From ?? "").replace("whatsapp:", "");
+  // Identidad del remitente (2026-12-28). Caso real: un mensaje llegó con
+  // From = whatsapp:PE.906592435810427 (identificador opaco, no un número) y
+  // no casó con el teléfono +51… de la lista importada. Twilio manda además
+  // WaId (el número sin «+»): si From no es E.164 y WaId sí, se usa WaId.
+  // Un dato, una función: el teléfono del cliente sale solo de aquí.
+  let from = (params.From ?? "").replace("whatsapp:", "");
+  const waId = (params.WaId ?? "").replace(/\D/g, "");
+  if (!/^\+\d{8,15}$/.test(from) && /^\d{8,15}$/.test(waId)) {
+    console.info(`[webhook] From no es E.164 (${from}); se usa WaId +${waId}`);
+    from = `+${waId}`;
+  }
   const body = (params.Body ?? "").trim();
   const numMedia = Number(params.NumMedia ?? "0");
 

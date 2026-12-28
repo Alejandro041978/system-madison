@@ -45,7 +45,7 @@ export function enlacePago(d: DatosPago, importe: number): string {
   if (nombre.length >= 2) { q.set("sender_first_name", nombre[0]); q.set("sender_last_name", nombre.slice(1).join(" ")); }
   else if (nombre.length === 1) q.set("sender_first_name", nombre[0]);
   if (d.email) q.set("sender_email", d.email);
-  if (d.phone) q.set("sender_phone", d.phone);
+  if (d.phone && /^\+\d{8,15}$/.test(d.phone)) q.set("sender_phone", d.phone);  // Flywire exige + y código de país; un id opaco rompería el formulario
   q.set(FLYWIRE_REFERENCE_FIELD, d.payment_code);
   q.set("read_only", `amount,${FLYWIRE_REFERENCE_FIELD}`);
   q.set("callback_id", d.payment_code);

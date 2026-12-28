@@ -99,7 +99,7 @@ export async function crearFicha(botKey: string, phone: string): Promise<{ url: 
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (viva) return { url: `${appUrl()}/enroll/${viva.token}`, nueva: false };
 
-  const { data: lead } = await db().from("sales_leads").select("id, institution").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
+  const { data: lead } = await db().from("sales_leads").select("id, institution, name, email").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
   const token = randomBytes(16).toString("hex");
 
   // Importe (2026-12-28): el del convenio de su institución si lo tiene con precio; si no, la tarifa general.
@@ -111,7 +111,8 @@ export async function crearFicha(botKey: string, phone: string): Promise<{ url: 
   // El código es único por índice; ante la colisión (improbable) se reintenta.
   for (let intento = 0; intento < 5; intento++) {
     const payment_code = generarCodigoPago();
-    const { error } = await db().from("enrollment_requests").insert({ token, bot_key: botKey, lead_id: lead?.id ?? null, phone, payment_code, ...importe });
+    // Nombre y correo del lead se copian al nacer (el estudiante los corrige en la ficha): así el enlace de pago ya va prellenado.
+    const { error } = await db().from("enrollment_requests").insert({ token, bot_key: botKey, lead_id: lead?.id ?? null, phone, payment_code, full_name: lead?.name ?? null, email: lead?.email ?? null, ...importe });
     if (!error) break;
     if (error.code !== "23505" || intento === 4) throw new DomainError(`enrollment_requests: ${error.message}`, 500);
   }
