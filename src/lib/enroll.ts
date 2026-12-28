@@ -50,11 +50,13 @@ export type EnrollmentRequest = {
   /** Cobro por código (SQL 016): el estudiante pone payment_code como referencia en Flywire. */
   payment_code: string | null; amount_due: number | null; amount_paid: number; currency: string | null;
   institution: string | null; installments: number; installment_amount: number | null;
+  /** SQL 017: estudiante y matrícula creados al formalizar. */
+  student_id: string | null; enrollment_id: string | null;
   completed_at: string | null; expires_at: string; created_at: string; updated_at: string;
 };
 
 export const ENROLL_COLS =
-  "id, token, bot_key, lead_id, phone, status, full_name, document_type, document_number, email, birth_date, city, country, program_name, notes, payment_reference, paid_confirmed_at, paid_confirmed_by, payment_code, amount_due, amount_paid, currency, institution, installments, installment_amount, completed_at, expires_at, created_at, updated_at";
+  "id, token, bot_key, lead_id, phone, status, full_name, document_type, document_number, email, birth_date, city, country, program_name, notes, payment_reference, paid_confirmed_at, paid_confirmed_by, payment_code, amount_due, amount_paid, currency, institution, installments, installment_amount, student_id, enrollment_id, completed_at, expires_at, created_at, updated_at";
 
 /** Código de pago legible y sin caracteres ambiguos (sin 0/O, 1/I). Se comprueba la unicidad al insertar. */
 export const PATRON_CODIGO = /MOK-[A-Z2-9]{6}/g;
@@ -194,6 +196,9 @@ export async function completarFicha(token: string, datos: Record<string, unknow
   if (r.lead_id) {
     await db().from("sales_leads").update({ name: full_name, email, program_interest: program_name }).eq("id", r.lead_id);
   }
+  // Si ya había cobros esperando (pagó antes de rellenar), ahora se formaliza y se aplican.
+  const { sincronizarPlanDeFicha } = await import("@/lib/plan-ficha");
+  await sincronizarPlanDeFicha(r.id, "ficha pública").catch((e) => console.warn(`[ficha] sincronizar plan: ${(e as Error).message}`));
   return data as EnrollmentRequest;
 }
 
@@ -221,8 +226,9 @@ export async function decidirFicha(id: string, accion: "confirmar_pago" | "forma
     patch.paid_confirmed_at = new Date().toISOString();
     patch.paid_confirmed_by = actor;
   } else if (accion === "formalizar") {
-    if (r.status !== "pagada") throw new DomainError(`Solo se formaliza una ficha pagada (está ${r.status})`, 409);
-    patch.status = "formalizada";
+    // 2026-12-28: formalizar = estudiante + matrícula + plan de cuotas + cobros aplicados (src/lib/plan-ficha.ts).
+    const { formalizarFicha } = await import("@/lib/plan-ficha");
+    return (await formalizarFicha(id, actor)).ficha;
   } else {
     if (["formalizada"].includes(r.status)) throw new DomainError("No se anula una ficha ya formalizada", 409);
     patch.status = "anulada";
@@ -249,7 +255,7 @@ export type FilaCobro = Record<string, string>;
 export type ResultadoFila = {
   fila: number; codigo: string | null; ref: string | null; importe: number | null; moneda: string | null;
   resultado: "casa" | "ya_registrado" | "sin_codigo" | "codigo_desconocido" | "importe_invalido" | "moneda_distinta" | "no_pagado";
-  ficha?: { id: string; nombre: string | null; phone: string; amount_due: number | null; amount_paid: number; status: string };
+  ficha?: { id: string; nombre: string | null; phone: string; amount_due: number | null; amount_paid: number; status: string; enrollment_id: string | null };
   detalle?: string;
 };
 export type ResultadoImportacion = {
@@ -303,7 +309,7 @@ export async function importarCobros(filas: FilaCobro[], actor: string, dry: boo
     const { data: ficha } = await db().from("enrollment_requests").select(ENROLL_COLS).eq("payment_code", r.codigo).maybeSingle();
     if (!ficha) { r.resultado = "codigo_desconocido"; continue; }
     const f = tocadas.get(ficha.id) ?? (ficha as EnrollmentRequest);
-    r.ficha = { id: f.id, nombre: f.full_name, phone: f.phone, amount_due: f.amount_due, amount_paid: f.amount_paid, status: f.status };
+    r.ficha = { id: f.id, nombre: f.full_name, phone: f.phone, amount_due: f.amount_due, amount_paid: f.amount_paid, status: f.status, enrollment_id: f.enrollment_id };
     const monedaFicha = (f.currency ?? APP_CURRENCY).toUpperCase();
     if (r.moneda && r.moneda !== monedaFicha) { r.resultado = "moneda_distinta"; r.detalle = `Cobro en ${r.moneda}, ficha en ${monedaFicha}`; continue; }
 
@@ -336,6 +342,11 @@ export async function importarCobros(filas: FilaCobro[], actor: string, dry: boo
     if (cubre) { out.fichasPagadas++; if (f.lead_id) await db().from("sales_leads").update({ stage: "inscrito" }).eq("id", f.lead_id); }
     else out.fichasParciales++;
     tocadas.set(f.id, { ...f, amount_paid: nuevoPagado, status: cubre ? "pagada" : f.status });
+    // Plan de pagos (2026-12-28): el cobro se aplica a la cuota del estudiante; si la ficha está completa y aún no es matrícula, se formaliza.
+    try {
+      const { sincronizarPlanDeFicha } = await import("@/lib/plan-ficha");
+      r.detalle = `${r.detalle ?? ""} · ${await sincronizarPlanDeFicha(f.id, actor)}`;
+    } catch (e) { r.detalle = `${r.detalle ?? ""} · plan: ${(e as Error).message}`; }
   }
   return out;
 }

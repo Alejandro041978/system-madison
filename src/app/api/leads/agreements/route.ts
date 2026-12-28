@@ -57,6 +57,11 @@ export async function PATCH(req: Request) {
  */
 function camposImporte(b: Record<string, unknown>): Record<string, unknown> | { error: string } {
   const out: Record<string, unknown> = {};
+  if (b.installment_months !== undefined && b.installment_months !== null && b.installment_months !== "") {
+    const n = Number(b.installment_months);
+    if (!Number.isInteger(n) || n < 1 || n > 12) return { error: "Meses entre cuotas: entero de 1 a 12" };
+    out.installment_months = n;
+  }
   const num = (v: unknown) => { const n = Number(String(v).replace(",", ".")); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
   if ("price" in b) { if (b.price === "" || b.price == null) out.price = null; else { const n = num(b.price); if (n == null) return { error: "Importe inválido" }; out.price = n; } }
   if ("installments" in b) { const n = Number(b.installments); if (!Number.isInteger(n) || n < 1 || n > 12) return { error: "Las cuotas deben ser un entero entre 1 y 12" }; out.installments = n; }

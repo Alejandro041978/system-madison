@@ -162,3 +162,17 @@ bloqueado. Requiere `supabase/016_pagos.sql`. Variables: `APP_CURRENCY=USD`,
 `PAYMENT_PROVIDER=Flywire`, `FLYWIRE_RECIPIENT` (código del portal),
 `FLYWIRE_REFERENCE_FIELD` (campo del portal para el código; por defecto `student_id`),
 `MATRICULA_FEE` (primer pago sin convenio). `PAYMENT_URL` solo para pasarelas con enlace fijo.
+
+## Plan de pagos por estudiante (cuentas por cobrar)
+
+Mismo modelo que Blackwell: cada estudiante tiene cuotas con vencimiento
+(`account_charges`) y los pagos van siempre contra una cuota (`account_payments`).
+La ficha de inscripción se **formaliza** (botón «Matrícula + plan de pagos» en
+Leads → Fichas, o sola al llegar el primer cobro de una ficha completa):
+estudiante (reutilizado por documento o correo) + matrícula en el programa de la
+ficha y la convocatoria abierta + plan desde el importe de la ficha (n cuotas
+cada `installment_months` del convenio; la primera vence hoy y activa la
+matrícula al pagarse). Los cobros de Flywire importados se aplican a la cuota
+más antigua con saldo (`src/lib/plan-ficha.ts`). El estado de cuenta está en
+`/accounts/<matrícula>` y los vencidos en `/accounts/debt`; sobre eso irá el
+sistema de cobranza que avise antes de cada vencimiento.

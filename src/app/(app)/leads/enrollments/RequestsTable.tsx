@@ -77,9 +77,12 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                       <button disabled={busy === r.id} onClick={() => decidir(r, "confirmar_pago", `¿Confirmas que el pago de ${r.full_name ?? r.phone} está verificado en el panel de la pasarela${r.payment_reference ? ` (ref. ${r.payment_reference})` : ""}? El lead pasará a «inscrito».`)}
                         className="rounded-md bg-emerald-600 text-white px-2 py-1 hover:bg-emerald-700">Confirmar pago</button>
                     )}
-                    {r.status === "pagada" && (
-                      <button disabled={busy === r.id} onClick={() => decidir(r, "formalizar", "¿Marcar como formalizada? (matrícula ya creada en Admisión)")}
-                        className="rounded-md bg-plum text-white px-2 py-1 hover:bg-plum-dark">Formalizada en Admisión</button>
+                    {["completada", "pagada"].includes(r.status) && (
+                      <button disabled={busy === r.id} onClick={() => decidir(r, "formalizar", `¿Formalizar a ${r.full_name ?? r.phone}? Se crea el estudiante, su matrícula en «${r.program_name ?? "programa"}» y el plan de cuotas (${r.installments > 1 ? `${r.installments} cuotas` : "pago único"} por ${r.amount_due ?? "—"} ${r.currency ?? ""}); los cobros ya importados se aplican a las cuotas.`)}
+                        className="ml-2 rounded-md bg-plum text-white px-2 py-1 hover:bg-plum-dark">Matrícula + plan de pagos</button>
+                    )}
+                    {r.enrollment_id && (
+                      <a href={`/accounts/${r.enrollment_id}`} className="ml-2 text-plum hover:underline">plan de pagos</a>
                     )}
                     {!["formalizada", "anulada"].includes(r.status) && (
                       <button disabled={busy === r.id} onClick={() => decidir(r, "anular", "¿Anular esta ficha? El enlace dejará de funcionar.")}

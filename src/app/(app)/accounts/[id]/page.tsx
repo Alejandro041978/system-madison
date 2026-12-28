@@ -45,7 +45,7 @@ export default async function AccountStatementPage({ params }: PageProps<"/accou
     return c.due_date < hoy && falta > 0 ? s + falta : s;
   }, 0);
   const canEdit = puedeEditarPagina(identity, "accounts");
-  const tienePlan = charges.some((c) => c.source === "plan");
+  const tienePlan = charges.some((c) => c.source === "plan" || c.source === "ficha");  // "ficha": plan generado desde la inscripción (2026-12-28)
 
   return (
     <div>

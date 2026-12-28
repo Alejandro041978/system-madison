@@ -12,10 +12,10 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 export type Agreement = {
   id: string; institution: string; offer: string; notes: string | null; active: boolean;
   /** Importe total del convenio (SQL 016). null = el ERP cobra la tarifa general. */
-  price: number | null; installments: number; installment_amount: number | null; currency: string;
+  price: number | null; installments: number; installment_amount: number | null; currency: string; installment_months: number;
   created_by: string | null; created_at: string; updated_at: string;
 };
-export const AGREEMENT_COLS = "id, institution, offer, notes, active, price, installments, installment_amount, currency, created_by, created_at, updated_at";
+export const AGREEMENT_COLS = "id, institution, offer, notes, active, price, installments, installment_amount, currency, installment_months, created_by, created_at, updated_at";
 
 /** Nombre de institución normalizado: espacios colapsados, sin bordes. Se empareja por igualdad exacta. */
 export function normalizarInstitucion(s: string | null | undefined): string | null {

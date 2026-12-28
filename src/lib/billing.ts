@@ -19,7 +19,7 @@ import { APP_CURRENCY, RETORNO_FEE } from "@/lib/config";
 export type Charge = {
   id: string; external_id: string | null; student_id: string; enrollment_id: string | null; convocatoria_id: string | null;
   withdrawal_id: string | null; charge_type: string; description: string | null; amount: number; currency: string;
-  due_date: string; reference: string | null; source: "plan" | "retiro" | "manual"; is_initial: boolean;
+  due_date: string; reference: string | null; source: "plan" | "retiro" | "manual" | "ficha"; is_initial: boolean;  // "ficha": cuotas generadas desde la inscripción (SQL 017)
   installment_no: number | null; created_by: string | null; created_at: string;
 };
 export type Payment = {

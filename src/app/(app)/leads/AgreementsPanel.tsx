@@ -15,7 +15,7 @@ export function AgreementsPanel(p: { convenios: AgreementRow[]; porInstitucion: 
   async function guardar() {
     if (!edit) return;
     setError(null);
-    const res = await fetch("/api/leads/agreements", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: edit.id, offer: edit.offer, notes: edit.notes, active: edit.active, price: edit.price, currency: edit.currency, installments: edit.installments, installment_amount: edit.installment_amount }) });
+    const res = await fetch("/api/leads/agreements", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: edit.id, offer: edit.offer, notes: edit.notes, active: edit.active, price: edit.price, currency: edit.currency, installments: edit.installments, installment_amount: edit.installment_amount, installment_months: edit.installment_months }) });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) { setError(json.error ?? `Error ${res.status}`); return; }
     setEdit(null);
@@ -40,11 +40,12 @@ export function AgreementsPanel(p: { convenios: AgreementRow[]; porInstitucion: 
                   <div className="font-medium">{c.institution}</div>
                   <textarea rows={3} className={input} value={edit.offer} onChange={(e) => setEdit({ ...edit, offer: e.target.value })} />
                   <input className={input} placeholder="Notas internas (contacto en la institución, vigencia…)" value={edit.notes ?? ""} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
-                  <div className="grid grid-cols-4 gap-2 text-xs">
+                  <div className="grid grid-cols-5 gap-2 text-xs">
                     <label>Importe total que cobra el ERP<input className={input} placeholder="99.90" value={edit.price ?? ""} onChange={(e) => setEdit({ ...edit, price: e.target.value })} /></label>
                     <label>Moneda<input className={input} placeholder="USD" value={edit.currency ?? "USD"} onChange={(e) => setEdit({ ...edit, currency: e.target.value })} /></label>
                     <label>Cuotas (1 = pago único)<input className={input} type="number" min={1} max={12} value={edit.installments ?? 1} onChange={(e) => setEdit({ ...edit, installments: Number(e.target.value) })} /></label>
                     <label>Importe de cada cuota<input className={input} placeholder="50" value={edit.installment_amount ?? ""} onChange={(e) => setEdit({ ...edit, installment_amount: e.target.value })} /></label>
+                    <label>Meses entre cuotas<input className={input} type="number" min={1} max={12} value={edit.installment_months ?? 1} onChange={(e) => setEdit({ ...edit, installment_months: Number(e.target.value) })} /></label>
                   </div>
                   <div className="text-xs text-slate-400">Sin importe total, las fichas de esta institución cobran la tarifa general. El texto de la oferta es lo que explica el bot; estos campos son lo que el ERP cobra y concilia.</div>
                   <div className="flex items-center justify-between">
@@ -60,7 +61,7 @@ export function AgreementsPanel(p: { convenios: AgreementRow[]; porInstitucion: 
                   <div className="min-w-0">
                     <div className="font-medium">{c.institution} <span className="text-xs text-slate-400 font-normal">· {p.porInstitucion[c.institution] ?? 0} contactos{c.active ? "" : " · inactivo"}</span></div>
                     <div className="text-slate-600 whitespace-pre-wrap">{c.offer}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{c.price != null ? `Cobra ${c.price} ${c.currency}${c.installments > 1 && c.installment_amount != null ? ` · ${c.installments} cuotas de ${c.installment_amount}` : " · pago único"}` : "Sin importe: cobra la tarifa general"}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">{c.price != null ? `Cobra ${c.price} ${c.currency}${c.installments > 1 && c.installment_amount != null ? ` · ${c.installments} cuotas de ${c.installment_amount} cada ${c.installment_months} mes(es)` : " · pago único"}` : "Sin importe: cobra la tarifa general"}</div>
                     {c.notes && <div className="text-xs text-slate-400 mt-0.5">{c.notes}</div>}
                   </div>
                   {p.canEdit && <button onClick={() => setEdit(c)} className="text-slate-500 hover:text-slate-800 shrink-0" title="Editar"><Pencil className="h-4 w-4" /></button>}
