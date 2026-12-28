@@ -6,7 +6,7 @@ Convenciones del proyecto. Son decisiones ya pagadas con errores reales en un ER
 
 - **Next.js 16** (App Router, rutas en `src/app/api/**/route.ts`), React 19, TypeScript, Tailwind, `lucide-react`. Lee `node_modules/next/dist/docs/` antes de escribir código de Next: esta versión difiere de tu entrenamiento.
 - **Supabase**: Postgres + Auth + Storage + extensión `vector`. **Vercel**: hosting y crons (`vercel.json`). **GitHub**: `main` despliega solo con `git push`. **Resend**: correo transaccional. **Anthropic** (`claude-opus-4-8`): bots, supervisor, clasificación. **OpenAI** (`text-embedding-3-small`): solo embeddings. **Twilio**: WhatsApp.
-- Variables de entorno solo en Vercel y `.env.local`; **nunca en el chat ni en el repo**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `APP_NAME`, `APP_CURRENCY`, `RETORNO_FEE`, `MATRICULA_FEE`, `PAYMENT_URL`, `PAYMENT_PROVIDER`, `CRON_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_NUMBER`.
+- Variables de entorno solo en Vercel y `.env.local`; **nunca en el chat ni en el repo**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_APP_URL`, `APP_NAME`, `APP_CURRENCY`, `RETORNO_FEE`, `MATRICULA_FEE`, `PAYMENT_URL`, `PAYMENT_PROVIDER`, `FLYWIRE_RECIPIENT`, `FLYWIRE_REFERENCE_FIELD`, `FLYWIRE_DEMO`, `CRON_SECRET`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_NUMBER`.
 
 ## Acceso a datos y seguridad
 

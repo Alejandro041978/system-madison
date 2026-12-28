@@ -13,7 +13,7 @@ export function EnrollForm(p: {
   token: string; estado: "enviada" | "completada"; paymentReference: string | null;
   prellenado: Record<string, string>; fichaActual: Datos; programas: string[];
   appName: string; paymentUrl: string; paymentProvider: string; matricula: number; moneda: string;
-  codigoPago: string | null; cuotas: number; importeCuota: number | null; pagado: number;
+  codigoPago: string | null; cuotas: number; importeCuota: number | null; pagado: number; paymentUrlCuota: string;
 }) {
   const [f, setF] = useState<Datos>({
     ...p.fichaActual,
@@ -74,14 +74,22 @@ export function EnrollForm(p: {
               <div className="mt-4 rounded-lg border-2 border-dashed border-plum/40 bg-plum/5 p-4 text-center">
                 <div className="text-xs uppercase tracking-wider text-slate-500">Tu código de pago</div>
                 <div className="mt-1 text-2xl font-mono font-semibold text-plum-dark tracking-wider select-all">{p.codigoPago}</div>
-                <div className="mt-1 text-xs text-slate-600">Escríbelo en el campo de <b>referencia</b> al pagar en {p.paymentProvider}. Con él identificamos tu pago y confirmamos tu inscripción.</div>
+                <div className="mt-1 text-xs text-slate-600">Los botones de pago ya lo llevan como referencia. Si pagas por otra vía, escríbelo en el campo de <b>referencia</b> de {p.paymentProvider}. Con él identificamos tu pago y confirmamos tu inscripción.</div>
               </div>
             )}
             {p.paymentUrl && (
-              <a href={p.paymentUrl} target="_blank" rel="noreferrer"
-                className="mt-4 block w-full text-center rounded-lg bg-brand text-white py-3 font-medium hover:bg-brand-dark">
-                Pagar {hayCuotas ? `${fmt(p.importeCuota!)} (primera cuota) o ${importe}` : importe} →
-              </a>
+              <div className={`mt-4 grid gap-2 ${hayCuotas && p.paymentUrlCuota ? "grid-cols-2" : "grid-cols-1"}`}>
+                <a href={p.paymentUrl} target="_blank" rel="noreferrer"
+                  className="block text-center rounded-lg bg-brand text-white py-3 font-medium hover:bg-brand-dark">
+                  Pagar {importe}{hayCuotas ? " (total)" : ""} →
+                </a>
+                {hayCuotas && p.paymentUrlCuota && (
+                  <a href={p.paymentUrlCuota} target="_blank" rel="noreferrer"
+                    className="block text-center rounded-lg border-2 border-brand text-brand py-3 font-medium hover:bg-brand-soft">
+                    Pagar primera cuota {fmt(p.importeCuota!)} →
+                  </a>
+                )}
+              </div>
             )}
           </>
         ) : (

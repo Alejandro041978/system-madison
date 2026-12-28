@@ -3,8 +3,9 @@ import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { DomainError } from "@/lib/enrollments";
 import { fetchAll } from "@/lib/db";
-import { APP_URL, APP_CURRENCY, MATRICULA_FEE, PAYMENT_PROVIDER, PAYMENT_URL, money } from "@/lib/config";
+import { APP_URL, APP_CURRENCY, MATRICULA_FEE, PAYMENT_PROVIDER, money } from "@/lib/config";
 import { convenioDe } from "@/lib/agreements";
+import { enlacePago, hayEnlacePago } from "@/lib/payment-link";
 
 /**
  * Ficha de inscripción pública (2026-09-24). El bot genera un enlace con
@@ -22,7 +23,7 @@ import { convenioDe } from "@/lib/agreements";
  */
 export function textoPagoMatricula(): string {
   if (MATRICULA_FEE <= 0) return "El equipo de admisiones le indicará los siguientes pasos al recibir la ficha.";
-  const via = PAYMENT_URL ? ` a través de ${PAYMENT_PROVIDER}` : "";
+  const via = hayEnlacePago() ? ` a través de ${PAYMENT_PROVIDER}` : "";
   return `Al enviarla verá cómo abonar la matrícula (${money(MATRICULA_FEE)})${via}.`;
 }
 
@@ -67,16 +68,23 @@ function generarCodigoPago(): string {
  * Explicación del pago de una ficha concreta, para el bot y para la ficha:
  * importe total, pago único o cuotas, código y pasarela. Un dato, una función.
  */
-export function textoPagoFicha(r: Pick<EnrollmentRequest, "amount_due" | "amount_paid" | "currency" | "installments" | "installment_amount" | "payment_code">): string {
+export function textoPagoFicha(r: Pick<EnrollmentRequest, "amount_due" | "amount_paid" | "currency" | "installments" | "installment_amount" | "payment_code" | "full_name" | "email" | "phone">): string {
   if (!r.amount_due || r.amount_due <= 0) return "El equipo de admisiones le indicará los siguientes pasos al recibir la ficha.";
   const cur = r.currency ?? APP_CURRENCY;
   const total = money(r.amount_due, cur);
-  const plan = r.installments > 1 && r.installment_amount
-    ? `${total} en total: puede pagarlo de una vez o en ${r.installments} cuotas de ${money(r.installment_amount, cur)}`
+  const d = { payment_code: r.payment_code ?? "", currency: cur, full_name: r.full_name, email: r.email, phone: r.phone };
+  const conCuotas = r.installments > 1 && !!r.installment_amount;
+  const plan = conCuotas
+    ? `${total} en total: puede pagarlo de una vez o en ${r.installments} cuotas de ${money(r.installment_amount!, cur)}`
     : `${total} en un único pago`;
-  const via = PAYMENT_URL ? ` en ${PAYMENT_PROVIDER} (${PAYMENT_URL})` : ` en ${PAYMENT_PROVIDER}`;
+  let via = ` en ${PAYMENT_PROVIDER}`;
+  if (hayEnlacePago() && r.payment_code) {
+    via += conCuotas
+      ? `. Enlace para pagar el total: ${enlacePago(d, r.amount_due)} · Enlace para pagar la primera cuota: ${enlacePago(d, r.installment_amount!)}`
+      : `: ${enlacePago(d, r.amount_due)}`;
+  }
   const pagado = r.amount_paid > 0 ? ` Ya consta pagado ${money(r.amount_paid, cur)}.` : "";
-  return `Importe: ${plan}. Se paga${via} indicando como referencia el código ${r.payment_code}; con ese código el equipo identifica el cobro y confirma la inscripción.${pagado}`;
+  return `Importe: ${plan}. Se paga${via}. El enlace ya lleva el código de pago ${r.payment_code} como referencia (si paga por otra vía, debe indicar ese código); con él el equipo identifica el cobro y confirma la inscripción.${pagado}`;
 }
 
 const db = () => supabaseAdmin();

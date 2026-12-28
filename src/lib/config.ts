@@ -25,8 +25,15 @@ export const RETORNO_FEE = num(process.env.RETORNO_FEE, 0);
 /** Importe de la matrícula que paga el prospecto al completar la ficha pública. 0 = sin paso de pago en línea. */
 export const MATRICULA_FEE = num(process.env.MATRICULA_FEE, 0);
 
-/** Enlace de pago de la matrícula (pasarela externa). Vacío = sin botón de pago. */
+/** Enlace de pago FIJO (pasarelas sin enlace dinámico). Con Flywire se ignora: el enlace se construye por ficha (src/lib/payment-link.ts). */
 export const PAYMENT_URL = process.env.PAYMENT_URL?.trim() || "";
+
+/** Flywire (2026-12-28): código del portal de cobranzas (`recipient`, 3 letras o 5 alfanuméricos). Vacío = sin Flywire. */
+export const FLYWIRE_RECIPIENT = (process.env.FLYWIRE_RECIPIENT?.trim() || "").toUpperCase();
+/** Nombre interno del campo del portal de Flywire donde va el código de pago (aparece en el export de cobros). */
+export const FLYWIRE_REFERENCE_FIELD = process.env.FLYWIRE_REFERENCE_FIELD?.trim() || "student_id";
+/** FLYWIRE_DEMO=1 → portal de pruebas (payment.demo.flywire.com). */
+export const FLYWIRE_DEMO = process.env.FLYWIRE_DEMO === "1";
 
 /** Nombre de la pasarela de pago, para los textos (ej. «Flywire», «Stripe»). */
 export const PAYMENT_PROVIDER = process.env.PAYMENT_PROVIDER?.trim() || "la pasarela de pago";

@@ -1,5 +1,6 @@
 import { fichaPorToken, prellenadoDeFicha, programasComerciales } from "@/lib/enroll";
-import { APP_NAME, MATRICULA_FEE, PAYMENT_URL, PAYMENT_PROVIDER, APP_CURRENCY } from "@/lib/config";
+import { APP_NAME, MATRICULA_FEE, PAYMENT_PROVIDER, APP_CURRENCY } from "@/lib/config";
+import { enlacePago, hayEnlacePago } from "@/lib/payment-link";
 import Image from "next/image";
 import { EnrollForm } from "./EnrollForm";
 
@@ -50,7 +51,12 @@ export default async function EnrollPage({ params }: PageProps<"/enroll/[token]"
             }}
             programas={await programasComerciales()}
             appName={APP_NAME}
-            paymentUrl={PAYMENT_URL}
+            paymentUrl={hayEnlacePago() && ficha.payment_code && (ficha.amount_due ?? MATRICULA_FEE) > 0
+              ? enlacePago({ payment_code: ficha.payment_code, currency: ficha.currency ?? APP_CURRENCY, full_name: ficha.full_name, email: ficha.email, phone: ficha.phone }, ficha.amount_due ?? MATRICULA_FEE)
+              : ""}
+            paymentUrlCuota={hayEnlacePago() && ficha.payment_code && ficha.installments > 1 && ficha.installment_amount
+              ? enlacePago({ payment_code: ficha.payment_code, currency: ficha.currency ?? APP_CURRENCY, full_name: ficha.full_name, email: ficha.email, phone: ficha.phone }, ficha.installment_amount)
+              : ""}
             paymentProvider={PAYMENT_PROVIDER}
             matricula={ficha.amount_due ?? MATRICULA_FEE}
             moneda={ficha.currency ?? APP_CURRENCY}
