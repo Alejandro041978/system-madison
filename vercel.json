@@ -12,7 +12,7 @@
     },
     {
       "path": "/api/cron/campaign-dispatch",
-      "schedule": "0 9-19 * * *"
+      "schedule": "0 14-23 * * 1-6"
     },
     {
       "path": "/api/cron/delivery-sync",

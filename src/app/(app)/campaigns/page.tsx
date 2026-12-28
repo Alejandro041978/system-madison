@@ -32,7 +32,7 @@ export default async function CampaignsPage() {
       <h1 className="text-2xl font-semibold">Campañas salientes</h1>
       <p className="text-sm text-slate-500 mb-6">
         Una plantilla aprobada de WhatsApp abre la conversación; el bot de ventas la continúa con el perfil del contacto.
-        Solo se envía a contactos con consentimiento, con tope diario por campaña. El despacho corre cada hora (09–19 UTC).
+        Solo se envía a contactos con consentimiento, con tope diario por campaña. El despacho corre cada hora en punto, de lunes a sábado, de 9:00 a 18:00 hora de Lima.
       </p>
       <CampaignsPanel
         campanas={campanas}

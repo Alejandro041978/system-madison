@@ -117,7 +117,7 @@ Decisión estructural heredada que **sí** sigue en el código porque cambiarla 
 - `supabase/010_outbound.sql` — perfil en `sales_leads` (profession, age, employment, specialty_interest, language, consent, source), `body_preview` en plantillas, `campaigns` (plantilla + variables_map + audience_filter + pitch_notes + daily_limit) y `campaign_recipients` (cola; un pendiente por lead).
 - `src/lib/campaigns.ts` — audiencia (solo consentidos, nunca inscrito/descartado), poblar cola, despacho idempotente con tope diario y ritmo suave; lo enviado se espeja como turno del bot; `marcarRespuestaDeCampana` marca respondido y entrega el guión.
 - El bot de ventas recibe PERFIL DEL CONTACTO + guión de la campaña en cada mensaje (personalización inbound y outbound).
-- Cron `/api/cron/campaign-dispatch` (cada hora 09–19 UTC, `?dry=1`). Importación `/api/leads/import` (exige `consent_confirmed`) + pegado de CSV en `/leads`. Pantalla `/campaigns` (plantillas HX…, audiencia, cola, ensayo, activar/pausar).
+- Cron `/api/cron/campaign-dispatch` (cada hora en punto, lunes a sábado, 14–23 UTC = 9:00–18:00 Lima; `?dry=1`). Importación `/api/leads/import` (exige `consent_confirmed`) + pegado de CSV en `/leads`. Pantalla `/campaigns` (plantillas HX…, audiencia, cola, ensayo, activar/pausar).
 
 ## Ficha de inscripción + pago Flywire (2026-09-24)
 
