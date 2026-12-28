@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Send, Users, RefreshCw } from "lucide-react";
+import { Plus, Send, Users, RefreshCw, Pencil } from "lucide-react";
 import type { Campaign } from "@/lib/campaigns";
 
 export type TemplateRow = { id: string; key: string; language: string; content_sid: string; bot_key: string | null; body_preview: string | null; active: boolean; approval_status: string | null; approval_reason: string | null; approval_checked_at: string | null };
@@ -33,6 +33,7 @@ export function CampaignsPanel(p: {
   const [f, setF] = useState({ name: "", template_id: "", pitch_notes: "", daily_limit: "50", variables_map: '{"1":"name"}', profession: [] as string[], specialty_interest: [] as string[], institution: [] as string[] });
   const [tpl, setTpl] = useState({ key: "", content_sid: "", language: "es", body_preview: "", category: "MARKETING" });
   const [modoTpl, setModoTpl] = useState<"crear" | "registrar">("crear");
+  const [edit, setEdit] = useState<{ id: string; pitch_notes: string; daily_limit: string } | null>(null);
 
   async function call(url: string, method: string, body: unknown): Promise<Record<string, unknown> | null> {
     setError(null); setAviso(null);
@@ -196,7 +197,22 @@ export function CampaignsPanel(p: {
                     )}
                     <span className="text-xs text-slate-500">· tope {c.daily_limit}/día</span>
                   </div>
-                  {c.pitch_notes && <p className="mt-1 text-xs text-slate-600">{c.pitch_notes}</p>}
+                  {edit?.id === c.id ? (
+                    // 2026-12-28: el guión y el tope se editan en caliente (el guión alimenta al bot en cada respuesta).
+                    <div className="mt-2 space-y-2 text-xs">
+                      <textarea rows={5} className={`${input} w-full`} value={edit.pitch_notes} onChange={(e) => setEdit({ ...edit, pitch_notes: e.target.value })} />
+                      <div className="flex items-center gap-3">
+                        <label className="flex items-center gap-1.5">Tope de envíos/día <input type="number" min={1} max={1000} className={`${input} w-20`} value={edit.daily_limit} onChange={(e) => setEdit({ ...edit, daily_limit: e.target.value })} /></label>
+                        <span className="flex-1" />
+                        <button onClick={() => setEdit(null)} className="text-slate-500 hover:underline">Cancelar</button>
+                        <button onClick={async () => { if (await call("/api/campaigns", "PATCH", { id: c.id, pitch_notes: edit.pitch_notes, daily_limit: edit.daily_limit })) { setEdit(null); setAviso("Campaña actualizada."); } }} className="rounded-md bg-brand text-white px-3 py-1">Guardar</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-600 whitespace-pre-wrap">{c.pitch_notes || <span className="text-slate-400">Sin guión para el bot.</span>}
+                      {p.canEdit && c.status !== "terminada" && <button onClick={() => setEdit({ id: c.id, pitch_notes: c.pitch_notes ?? "", daily_limit: String(c.daily_limit) })} className="ml-2 inline-flex items-center gap-1 text-plum hover:underline" title="Editar guión y tope"><Pencil className="h-3 w-3" /> Editar</button>}
+                    </p>
+                  )}
                   <div className="mt-1.5 flex gap-2 text-xs">
                     <span className="rounded bg-slate-100 px-1.5 py-0.5">{s.pendiente ?? 0} en cola</span>
                     <span className="rounded bg-plum/10 text-plum-dark px-1.5 py-0.5">{s.enviado ?? 0} enviados</span>
