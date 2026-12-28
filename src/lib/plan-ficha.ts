@@ -6,6 +6,7 @@ import { cargosDeMatricula, pagosDeCargos, pagadoPorCargo, registrarPago, type C
 import { isoDate } from "@/lib/rates";
 import { APP_CURRENCY } from "@/lib/config";
 import { ENROLL_COLS, type EnrollmentRequest } from "@/lib/enroll";
+import { asegurarConvocatoriasMensuales } from "@/lib/convocatorias-auto";
 
 /**
  * PLAN DE PAGOS DESDE LA FICHA (2026-12-28).
@@ -87,14 +88,22 @@ async function estudianteDeFicha(f: EnrollmentRequest, actor: string): Promise<S
 
 /** Convocatoria abierta para la categoría del programa: la que admite inscripción hoy; si no, la próxima; si no, la última activa. */
 async function convocatoriaPara(categoryId: string): Promise<{ id: string; name: string }> {
-  const { data } = await db().from("convocatorias").select("id, name, registration_start_date, deadline_date, first_day")
-    .eq("category_id", categoryId).eq("active", true).order("first_day");
-  const lista = data ?? [];
-  if (lista.length === 0) throw new DomainError("No hay ninguna convocatoria activa para la categoría del programa: créala en Admisión → Convocatorias", 409);
+  const leer = async () => (await db().from("convocatorias").select("id, name, registration_start_date, deadline_date, first_day")
+    .eq("category_id", categoryId).eq("active", true).order("first_day")).data ?? [];
   const hoy = isoDate();
-  const abierta = lista.find((c) => c.registration_start_date <= hoy && hoy <= c.deadline_date);
-  const proxima = lista.find((c) => c.first_day >= hoy);
-  return abierta ?? proxima ?? lista[lista.length - 1];
+  const elegir = (lista: Awaited<ReturnType<typeof leer>>) => {
+    const abierta = lista.find((c) => c.registration_start_date <= hoy && hoy <= c.deadline_date);
+    const proxima = lista.find((c) => c.first_day >= hoy);
+    return abierta ?? proxima ?? null;
+  };
+  let elegida = elegir(await leer());
+  if (!elegida) {
+    // Respaldo del cron: Madison abre un inicio el primer lunes de cada mes (convocatorias-auto.ts).
+    await asegurarConvocatoriasMensuales().catch((e) => console.warn(`[plan-ficha] convocatorias: ${(e as Error).message}`));
+    elegida = elegir(await leer());
+  }
+  if (!elegida) throw new DomainError("No hay ninguna convocatoria abierta ni próxima para la categoría del programa: revisa Admisión → Convocatorias", 409);
+  return elegida;
 }
 
 /** Matrícula de la ficha: la existente del estudiante en ese programa, o una nueva. */

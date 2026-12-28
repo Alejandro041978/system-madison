@@ -170,7 +170,8 @@ Mismo modelo que Blackwell: cada estudiante tiene cuotas con vencimiento
 La ficha de inscripción se **formaliza** (botón «Matrícula + plan de pagos» en
 Leads → Fichas, o sola al llegar el primer cobro de una ficha completa):
 estudiante (reutilizado por documento o correo) + matrícula en el programa de la
-ficha y la convocatoria abierta + plan desde el importe de la ficha (n cuotas
+ficha y la convocatoria abierta (una por mes, inicio el primer lunes; las crea el cron
+`/api/cron/convocatorias` para los próximos 6 meses) + plan desde el importe de la ficha (n cuotas
 cada `installment_months` del convenio; la primera vence hoy y activa la
 matrícula al pagarse). Los cobros de Flywire importados se aplican a la cuota
 más antigua con saldo (`src/lib/plan-ficha.ts`). El estado de cuenta está en
