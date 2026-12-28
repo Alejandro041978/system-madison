@@ -110,8 +110,15 @@ export async function crearFicha(botKey: string, phone: string): Promise<{ url: 
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (viva) {
     // Ficha viva sin ningún pago: se le aplica el importe vigente (el convenio pudo cargarse después de crearla).
+    // Mientras el estudiante no haya rellenado la ficha («enviada»), manda lo último que le dijo al bot;
+    // una vez completada, lo que escribió en la ficha (2026-12-28, caso real: nombre viejo en el enlace de pago).
     if (!viva.amount_paid || viva.amount_paid === 0) {
-      await db().from("enrollment_requests").update({ ...importe, full_name: viva.full_name ?? lead?.name ?? null, email: viva.email ?? lead?.email ?? null }).eq("token", viva.token);
+      const sinRellenar = viva.status === "enviada";
+      await db().from("enrollment_requests").update({
+        ...importe,
+        full_name: sinRellenar ? (lead?.name ?? viva.full_name ?? null) : (viva.full_name ?? lead?.name ?? null),
+        email: sinRellenar ? (lead?.email ?? viva.email ?? null) : (viva.email ?? lead?.email ?? null),
+      }).eq("token", viva.token);
     }
     return { url: `${appUrl()}/enroll/${viva.token}`, nueva: false };
   }
