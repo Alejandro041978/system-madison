@@ -37,9 +37,9 @@ export async function POST(req: Request) {
   // Un dato, una función: el teléfono del cliente sale solo de aquí.
   let from = (params.From ?? "").replace("whatsapp:", "");
   const waId = (params.WaId ?? "").replace(/\D/g, "");
-  if (!/^\+\d{8,15}$/.test(from) && /^\d{8,15}$/.test(waId)) {
-    console.info(`[webhook] From no es E.164 (${from}); se usa WaId +${waId}`);
-    from = `+${waId}`;
+  if (!/^\+\d{8,15}$/.test(from)) {
+    if (/^\d{8,15}$/.test(waId)) { console.info(`[webhook] From no es E.164 (${from}); se usa WaId +${waId}`); from = `+${waId}`; }
+    else console.warn(`[webhook] From no es E.164 (${from}) y WaId tampoco (${params.WaId ?? "ausente"}): el remitente no se puede casar por teléfono`);
   }
   const body = (params.Body ?? "").trim();
   const numMedia = Number(params.NumMedia ?? "0");

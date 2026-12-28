@@ -5,7 +5,7 @@ import { identificarEstudiante, nombreCompleto, type Student } from "@/lib/stude
 import { buscarConocimiento } from "@/lib/knowledge";
 import { conversar, hayAnthropic } from "@/lib/bots/claude";
 import { marcarRespuestaDeCampana } from "@/lib/campaigns";
-import { convenioDe, bloqueConvenio } from "@/lib/agreements";
+import { convenioDe, bloqueConvenio, adoptarInstitucionPorCorreo } from "@/lib/agreements";
 import { esBaja, procesarBaja, MENSAJE_BAJA } from "@/lib/bots/optout";
 import { crearFicha, fichaViva, textoPagoFicha, textoPagoMatricula } from "@/lib/enroll";
 import { APP_NAME } from "@/lib/config";
@@ -161,7 +161,9 @@ CONTEXTO: este contacto viene de la campaña «${campana.campaignName}» — tú
         if (input.qualified) patch.stage = "interesado";
       }
       const { error } = await db().from("sales_leads").upsert(patch, { onConflict: "bot_key,phone" });
-      return error ? `No guardado: ${error.message}` : "Lead guardado";
+      if (error) return `No guardado: ${error.message}`;
+      const inst = await adoptarInstitucionPorCorreo(bot.key, s.phone, patch.email as string | undefined);
+      return inst ? `Lead guardado. Viene de «${inst}»: aplica la oferta por convenio de esa institución.` : "Lead guardado";
     },
   };
   const r = await conversar({

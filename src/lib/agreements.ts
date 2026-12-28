@@ -38,3 +38,24 @@ export function bloqueConvenio(institution: string, convenio: Agreement | null):
   }
   return `\n\nCONVENIO CON «${convenio.institution}»: este contacto viene de esa institución y tiene derecho a la oferta por convenio. Preséntala con naturalidad en cuanto hable del curso o del precio, mencionando que es por el convenio con su institución, y aplícala en lugar de la tarifa general. No inventes condiciones que no estén aquí. Oferta por convenio: ${convenio.offer}`;
 }
+
+/**
+ * Institución por correo (2026-12-28). Caso real: el WhatsApp de un alumno de
+ * Neumann llegó con un identificador opaco (whatsapp:PE.9065…) en vez de su
+ * número, así que no casó con el +51… de la lista. Cuando el lead actual no
+ * tiene institución pero da un correo que SÍ está en una lista importada, se
+ * adopta esa institución (el correo es un identificador, no un nombre).
+ * Devuelve la institución adoptada o null.
+ */
+export async function adoptarInstitucionPorCorreo(botKey: string, phone: string, email: string | null | undefined): Promise<string | null> {
+  const mail = (email ?? "").trim().toLowerCase();
+  if (!mail) return null;
+  const { data: yo } = await supabaseAdmin().from("sales_leads").select("id, institution").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
+  if (!yo || yo.institution) return yo?.institution ?? null;
+  const { data: otro } = await supabaseAdmin().from("sales_leads").select("institution").eq("bot_key", botKey).ilike("email", mail)
+    .not("institution", "is", null).neq("id", yo.id).limit(1).maybeSingle();
+  if (!otro?.institution) return null;
+  await supabaseAdmin().from("sales_leads").update({ institution: otro.institution, notes: `Institución adoptada por correo ${mail} (${new Date().toISOString().slice(0, 10)})` }).eq("id", yo.id);
+  console.info(`[convenio] ${phone} adopta institución «${otro.institution}» por correo`);
+  return otro.institution;
+}

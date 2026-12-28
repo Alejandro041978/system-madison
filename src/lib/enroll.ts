@@ -4,7 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { DomainError } from "@/lib/enrollments";
 import { fetchAll } from "@/lib/db";
 import { APP_URL, APP_CURRENCY, MATRICULA_FEE, PAYMENT_PROVIDER, money } from "@/lib/config";
-import { convenioDe } from "@/lib/agreements";
+import { convenioDe, adoptarInstitucionPorCorreo } from "@/lib/agreements";
 import { enlacePago, hayEnlacePago } from "@/lib/payment-link";
 
 /**
@@ -92,21 +92,29 @@ const appUrl = () => APP_URL;
 
 /** Crea (o reutiliza si hay una viva) la ficha de un teléfono y devuelve su URL. */
 export async function crearFicha(botKey: string, phone: string): Promise<{ url: string; nueva: boolean }> {
+  const { data: lead } = await db().from("sales_leads").select("id, institution, name, email").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
+  const institucion = lead?.institution ?? (await adoptarInstitucionPorCorreo(botKey, phone, lead?.email));
+
+  // Importe (2026-12-28): el del convenio de su institución si lo tiene con precio; si no, la tarifa general.
+  const convenio = await convenioDe(institucion);
+  const importe = convenio?.price != null && convenio.price > 0
+    ? { amount_due: convenio.price, currency: convenio.currency, installments: convenio.installments, installment_amount: convenio.installment_amount, institution: convenio.institution }
+    : { amount_due: MATRICULA_FEE > 0 ? MATRICULA_FEE : null, currency: APP_CURRENCY, installments: 1, installment_amount: null, institution: institucion ?? null };
+
   const { data: viva } = await db().from("enrollment_requests")
-    .select("token, status, expires_at").eq("phone", phone)
+    .select("token, status, expires_at, amount_paid, amount_due, full_name, email").eq("phone", phone)
     .in("status", ["enviada", "completada"])
     .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (viva) return { url: `${appUrl()}/enroll/${viva.token}`, nueva: false };
+  if (viva) {
+    // Ficha viva sin ningún pago: se le aplica el importe vigente (el convenio pudo cargarse después de crearla).
+    if (!viva.amount_paid || viva.amount_paid === 0) {
+      await db().from("enrollment_requests").update({ ...importe, full_name: viva.full_name ?? lead?.name ?? null, email: viva.email ?? lead?.email ?? null }).eq("token", viva.token);
+    }
+    return { url: `${appUrl()}/enroll/${viva.token}`, nueva: false };
+  }
 
-  const { data: lead } = await db().from("sales_leads").select("id, institution, name, email").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
   const token = randomBytes(16).toString("hex");
-
-  // Importe (2026-12-28): el del convenio de su institución si lo tiene con precio; si no, la tarifa general.
-  const convenio = await convenioDe(lead?.institution);
-  const importe = convenio?.price != null && convenio.price > 0
-    ? { amount_due: convenio.price, currency: convenio.currency, installments: convenio.installments, installment_amount: convenio.installment_amount, institution: convenio.institution }
-    : { amount_due: MATRICULA_FEE > 0 ? MATRICULA_FEE : null, currency: APP_CURRENCY, installments: 1, installment_amount: null, institution: lead?.institution ?? null };
 
   // El código es único por índice; ante la colisión (improbable) se reintenta.
   for (let intento = 0; intento < 5; intento++) {
