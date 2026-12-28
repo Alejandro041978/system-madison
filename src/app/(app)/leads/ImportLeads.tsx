@@ -31,7 +31,7 @@ const MAPA: Record<string, string> = {
   institution: "institution", institucion: "institution", universidad: "institution", empresa: "institution", convenio: "institution",
 };
 
-export type AgreementRow = { id: string; institution: string; offer: string; notes: string | null; active: boolean };
+export type AgreementRow = { id: string; institution: string; offer: string; notes: string | null; active: boolean; price: number | string | null; installments: number; installment_amount: number | string | null; currency: string };
 
 export function ImportLeads(p: { convenios: AgreementRow[] }) {
   const router = useRouter();

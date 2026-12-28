@@ -7,7 +7,7 @@ import { conversar, hayAnthropic } from "@/lib/bots/claude";
 import { marcarRespuestaDeCampana } from "@/lib/campaigns";
 import { convenioDe, bloqueConvenio } from "@/lib/agreements";
 import { esBaja, procesarBaja, MENSAJE_BAJA } from "@/lib/bots/optout";
-import { crearFicha, textoPagoMatricula } from "@/lib/enroll";
+import { crearFicha, fichaViva, textoPagoFicha, textoPagoMatricula } from "@/lib/enroll";
 import { APP_NAME } from "@/lib/config";
 
 /**
@@ -130,7 +130,7 @@ CONTEXTO: este contacto viene de la campaña «${campana.campaignName}» — tú
   }
   const tools: Anthropic.Tool[] = [{
     name: "send_enrollment_form",
-    description: `Genera el enlace personal de la ficha de inscripción. Úsala SOLO cuando el interesado confirme que quiere inscribirse o pregunte cómo matricularse. Comparte el enlace devuelto y explica que la ficha tarda 2 minutos. ${textoPagoMatricula()}`,
+    description: `Genera el enlace personal de la ficha de inscripción y devuelve el importe que le corresponde (convenio o tarifa general), la forma de pago y su CÓDIGO DE PAGO. Úsala SOLO cuando el interesado confirme que quiere inscribirse, pregunte cómo matricularse o cómo pagar. Comparte el enlace tal cual, el código y la instrucción de ponerlo como referencia al pagar. Si dice que ya pagó, explícale que el equipo confirma los pagos con el código en 1-2 días hábiles y que recibirá aviso; no confirmes tú un pago. ${textoPagoMatricula()}`,
     input_schema: { type: "object", properties: {} },
   }, {
     name: "save_lead",
@@ -148,7 +148,8 @@ CONTEXTO: este contacto viene de la campaña «${campana.campaignName}» — tú
   const handlers = {
     send_enrollment_form: async () => {
       const { url } = await crearFicha(bot.key, s.phone);
-      return `Enlace de inscripción generado: ${url} — compártelo tal cual. La ficha tarda ~2 minutos. ${textoPagoMatricula()}`;
+      const ficha = await fichaViva(s.phone);
+      return `Enlace de inscripción generado: ${url} — compártelo tal cual. La ficha tarda ~2 minutos. ${ficha ? textoPagoFicha(ficha) : textoPagoMatricula()}`;
     },
     save_lead: async (input: Record<string, unknown>) => {
       const patch: Record<string, unknown> = { bot_key: bot.key, phone: s.phone };

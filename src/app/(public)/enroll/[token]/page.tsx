@@ -52,8 +52,12 @@ export default async function EnrollPage({ params }: PageProps<"/enroll/[token]"
             appName={APP_NAME}
             paymentUrl={PAYMENT_URL}
             paymentProvider={PAYMENT_PROVIDER}
-            matricula={MATRICULA_FEE}
-            moneda={APP_CURRENCY}
+            matricula={ficha.amount_due ?? MATRICULA_FEE}
+            moneda={ficha.currency ?? APP_CURRENCY}
+            codigoPago={ficha.payment_code}
+            cuotas={ficha.installments}
+            importeCuota={ficha.installment_amount}
+            pagado={ficha.amount_paid}
           />
         )}
         <p className="text-center text-xs text-slate-400 mt-4">Tus datos se usan únicamente para gestionar tu admisión en {APP_NAME}.</p>

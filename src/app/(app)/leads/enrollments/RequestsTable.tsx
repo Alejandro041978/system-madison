@@ -36,7 +36,7 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
             <tr>
               <th className="px-3 py-2 font-medium">Prospecto</th>
               <th className="px-3 py-2 font-medium">Programa</th>
-              <th className="px-3 py-2 font-medium">Ref. de pago</th>
+              <th className="px-3 py-2 font-medium">Código · importe</th>
               <th className="px-3 py-2 font-medium">Estado</th>
               <th className="px-3 py-2 font-medium">Fechas</th>
               {p.canEdit && <th className="px-3 py-2"></th>}
@@ -53,7 +53,18 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                   </div>
                 </td>
                 <td className="px-3 py-2">{r.program_name ?? "—"}{r.notes && <div className="text-xs text-slate-400">{r.notes}</div>}</td>
-                <td className="px-3 py-2 font-mono text-xs">{r.payment_reference ?? <span className="text-slate-400">—</span>}</td>
+                <td className="px-3 py-2 text-xs">
+                  <div className="font-mono font-semibold text-plum-dark">{r.payment_code ?? "—"}</div>
+                  {r.amount_due != null ? (
+                    <div className={r.amount_paid >= r.amount_due - 0.01 ? "text-emerald-700" : r.amount_paid > 0 ? "text-amber-700" : "text-slate-500"}>
+                      {r.amount_paid.toLocaleString("es-ES", { minimumFractionDigits: 2 })} / {r.amount_due.toLocaleString("es-ES", { minimumFractionDigits: 2 })} {r.currency ?? ""}
+                      {r.installments > 1 && r.installment_amount != null && ` · ${r.installments} cuotas de ${r.installment_amount}`}
+                      {r.amount_paid > 0 && r.amount_paid < r.amount_due - 0.01 && " · parcial"}
+                    </div>
+                  ) : <div className="text-slate-400">sin importe</div>}
+                  {r.institution && <div className="text-slate-400">{r.institution}</div>}
+                  {r.payment_reference && <div className="text-slate-400 font-mono">ref. {r.payment_reference}</div>}
+                </td>
                 <td className="px-3 py-2"><span className={`rounded px-1.5 py-0.5 text-xs ${ESTADO[r.status].cls}`}>{ESTADO[r.status].label}</span>
                   {r.paid_confirmed_by && <div className="text-[10px] text-slate-400">pago confirmado por {r.paid_confirmed_by}</div>}</td>
                 <td className="px-3 py-2 text-xs text-slate-500">
@@ -62,7 +73,7 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                 </td>
                 {p.canEdit && (
                   <td className="px-3 py-2 text-right whitespace-nowrap text-xs">
-                    {r.status === "completada" && (
+                    {["completada", "enviada"].includes(r.status) && (
                       <button disabled={busy === r.id} onClick={() => decidir(r, "confirmar_pago", `¿Confirmas que el pago de ${r.full_name ?? r.phone} está verificado en el panel de la pasarela${r.payment_reference ? ` (ref. ${r.payment_reference})` : ""}? El lead pasará a «inscrito».`)}
                         className="rounded-md bg-emerald-600 text-white px-2 py-1 hover:bg-emerald-700">Confirmar pago</button>
                     )}

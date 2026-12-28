@@ -13,6 +13,7 @@ export function EnrollForm(p: {
   token: string; estado: "enviada" | "completada"; paymentReference: string | null;
   prellenado: Record<string, string>; fichaActual: Datos; programas: string[];
   appName: string; paymentUrl: string; paymentProvider: string; matricula: number; moneda: string;
+  codigoPago: string | null; cuotas: number; importeCuota: number | null; pagado: number;
 }) {
   const [f, setF] = useState<Datos>({
     ...p.fichaActual,
@@ -28,7 +29,9 @@ export function EnrollForm(p: {
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Datos, v: string) => setF({ ...f, [k]: v });
   const hayPago = p.matricula > 0;
-  const importe = p.matricula.toLocaleString("es-ES", { style: "currency", currency: p.moneda, maximumFractionDigits: 2 });
+  const fmt = (n: number) => n.toLocaleString("es-ES", { style: "currency", currency: p.moneda, maximumFractionDigits: 2 });
+  const importe = fmt(p.matricula);
+  const hayCuotas = p.cuotas > 1 && !!p.importeCuota;
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -62,12 +65,22 @@ export function EnrollForm(p: {
         {hayPago ? (
           <>
             <p className="mt-2 text-sm text-slate-600">
-              Para reservar tu plaza en el <b>{f.program_name}</b>, el último paso es abonar la <b>matrícula de {importe}</b> a través de {p.paymentProvider}.
+              Para reservar tu plaza en el <b>{f.program_name}</b>, el último paso es el pago de <b>{importe}</b>
+              {hayCuotas ? <> (de una vez, o en <b>{p.cuotas} cuotas de {fmt(p.importeCuota!)}</b>: la primera ahora)</> : null} a través de {p.paymentProvider}.
+              {p.pagado > 0 && <> Ya consta pagado <b>{fmt(p.pagado)}</b>.</>}
             </p>
+            {p.codigoPago && (
+              // 2026-12-28: el código es lo que une el cobro de Flywire con esta ficha; sin él el equipo no puede identificar el pago.
+              <div className="mt-4 rounded-lg border-2 border-dashed border-plum/40 bg-plum/5 p-4 text-center">
+                <div className="text-xs uppercase tracking-wider text-slate-500">Tu código de pago</div>
+                <div className="mt-1 text-2xl font-mono font-semibold text-plum-dark tracking-wider select-all">{p.codigoPago}</div>
+                <div className="mt-1 text-xs text-slate-600">Escríbelo en el campo de <b>referencia</b> al pagar en {p.paymentProvider}. Con él identificamos tu pago y confirmamos tu inscripción.</div>
+              </div>
+            )}
             {p.paymentUrl && (
               <a href={p.paymentUrl} target="_blank" rel="noreferrer"
                 className="mt-4 block w-full text-center rounded-lg bg-brand text-white py-3 font-medium hover:bg-brand-dark">
-                Pagar matrícula de {importe} →
+                Pagar {hayCuotas ? `${fmt(p.importeCuota!)} (primera cuota) o ${importe}` : importe} →
               </a>
             )}
           </>
@@ -77,8 +90,8 @@ export function EnrollForm(p: {
           </p>
         )}
         <div className="mt-6 border-t border-slate-100 pt-4">
-          <div className="text-sm font-medium">¿Ya pagaste? Déjanos tu referencia</div>
-          <p className="text-xs text-slate-500 mb-2">Si ya realizaste el pago, pega aquí el identificador o la referencia que te dieron para que admisiones lo verifique más rápido.</p>
+          <div className="text-sm font-medium">¿Ya pagaste? Déjanos el número de tu pago (opcional)</div>
+          <p className="text-xs text-slate-500 mb-2">Si al pagar no pudiste escribir tu código, pega aquí el identificador del pago que te dio {p.paymentProvider} para que admisiones lo localice.</p>
           {error && <div className="mb-2 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2">{error}</div>}
           {refGuardada ? (
             <div className="rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm px-3 py-2">

@@ -144,3 +144,16 @@ Baja automática: si un contacto responde «BAJA», «stop», «no me escriban»
 similar al bot de ventas o al de retención, el ERP revoca su consentimiento, lo
 pasa a descartado, excluye sus envíos pendientes y se despide. Queda anotado en
 su ficha de Leads; solo se reactiva a mano.
+
+## Pago por Flywire con código único
+
+Cada ficha de inscripción nace con un código `MOK-XXXXXX` y el importe que le
+corresponde: el del convenio de su institución (campos de importe en Leads →
+Convenios) o la tarifa general (`MATRICULA_FEE`). La ficha y Antuanet le dan al
+estudiante el enlace fijo de Flywire (`PAYMENT_URL`) y el código para ponerlo como
+referencia. En Leads → Fichas de inscripción → «Importar cobros» se sube el export
+de Flywire: el ERP busca el código en cada fila, ensaya con conteos y al aplicar
+registra cada cobro en `payments` (idempotente por id de pago), acumula lo pagado
+y marca la ficha «pagada» cuando cubre el importe; el lead pasa a «inscrito».
+Requiere `supabase/016_pagos.sql`. Variables: `APP_CURRENCY=USD`, `PAYMENT_URL`,
+`PAYMENT_PROVIDER=Flywire`, `MATRICULA_FEE` (primer pago sin convenio).

@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/db";
 import { ENROLL_COLS, type EnrollmentRequest } from "@/lib/enroll";
 import { RequestsTable } from "./RequestsTable";
+import { ImportPayments } from "./ImportPayments";
+import { PAYMENT_PROVIDER } from "@/lib/config";
 
 export const metadata = { title: "Inscripciones" };
 export const dynamic = "force-dynamic";
@@ -22,11 +24,12 @@ export default async function EnrollmentRequestsPage() {
         <div>
           <h1 className="text-2xl font-semibold">Fichas de inscripción</h1>
           <p className="text-sm text-slate-500">
-            Las genera el bot cuando un prospecto decide inscribirse. Verifica el pago en el panel de la pasarela (referencia del prospecto) antes de confirmarlo; al confirmar, el lead pasa a «inscrito» y queda listo para formalizar en Admisión.
+            Las genera el bot cuando un prospecto decide inscribirse. Cada ficha tiene un código de pago (MOK-…) que el estudiante escribe como referencia en {PAYMENT_PROVIDER}. Importa el export de cobros y el ERP casa cada pago con su ficha; también puedes confirmar a mano tras verificarlo en la pasarela.
           </p>
         </div>
-        <div className="text-sm">
-          {pendientes > 0 && <span className="rounded bg-amber-100 text-amber-800 px-2 py-1">{pendientes} esperando verificación de pago</span>}
+        <div className="flex items-center gap-3 text-sm">
+          {pendientes > 0 && <span className="rounded bg-amber-100 text-amber-800 px-2 py-1">{pendientes} esperando pago</span>}
+          {puedeEditarPagina(identity, "leads") && <ImportPayments proveedor={PAYMENT_PROVIDER} />}
         </div>
       </div>
       <RequestsTable filas={filas} canEdit={puedeEditarPagina(identity, "leads")} />

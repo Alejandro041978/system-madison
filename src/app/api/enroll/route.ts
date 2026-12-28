@@ -22,6 +22,6 @@ export async function POST(req: Request) {
 }
 
 /** Al público solo se le devuelve lo suyo imprescindible. */
-function sanear(r: { status: string; program_name: string | null; payment_reference: string | null }) {
-  return { status: r.status, program_name: r.program_name, payment_reference: r.payment_reference };
+function sanear(r: { status: string; program_name: string | null; payment_reference: string | null; payment_code: string | null }) {
+  return { status: r.status, program_name: r.program_name, payment_reference: r.payment_reference, payment_code: r.payment_code };
 }

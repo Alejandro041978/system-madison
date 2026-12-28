@@ -19,6 +19,7 @@ Migraciones en orden numérico. Se ejecutan a mano en el **SQL Editor** del pane
 | 13 | `013_invitaciones.sql` | Rastro de invitaciones de acceso en `hr_employees` |
 | 14 | `014_convenios.sql` | Convenios por institución (`agreements`) y `sales_leads.institution` para las listas de interesados |
 | 15 | `015_plantillas_aprobacion.sql` | Estado de aprobación de Meta en `whatsapp_templates` (plantillas creadas desde el ERP) |
+| 16 | `016_pagos.sql` | Código de pago por ficha, importe de convenio y tabla `payments` (cobros importados de Flywire) |
 | … | `00N_*.sql` | Migraciones siguientes, en orden |
 | siempre al final | `rls_lockdown.sql` | Blinda todo `public` (RLS + REVOKE anon/authenticated). **Se vuelve a ejecutar después de cada migración.** Idempotente. |
 
