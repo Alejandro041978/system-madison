@@ -5,7 +5,7 @@ import { DomainError } from "@/lib/enrollments";
 import { fetchAll } from "@/lib/db";
 import { APP_URL, APP_CURRENCY, MATRICULA_FEE, PAYMENT_PROVIDER, money } from "@/lib/config";
 import { convenioDe, adoptarInstitucionPorCorreo } from "@/lib/agreements";
-import { enlacePago, hayEnlacePago } from "@/lib/payment-link";
+import { hayEnlacePago } from "@/lib/payment-link";
 
 /**
  * Ficha de inscripción pública (2026-09-24). El bot genera un enlace con
@@ -72,19 +72,21 @@ export function textoPagoFicha(r: Pick<EnrollmentRequest, "amount_due" | "amount
   if (!r.amount_due || r.amount_due <= 0) return "El equipo de admisiones le indicará los siguientes pasos al recibir la ficha.";
   const cur = r.currency ?? APP_CURRENCY;
   const total = money(r.amount_due, cur);
-  const d = { payment_code: r.payment_code ?? "", currency: cur, full_name: r.full_name, email: r.email, phone: r.phone };
   const conCuotas = r.installments > 1 && !!r.installment_amount;
   const plan = conCuotas
     ? `${total} en total: puede pagarlo de una vez o en ${r.installments} cuotas de ${money(r.installment_amount!, cur)}`
     : `${total} en un único pago`;
+  // Enlaces CORTOS del ERP (/pay/<código>) que redirigen a Flywire: el bot copia
+  // una URL corta sin tocarla; la larga la construye el servidor (2026-12-28, caso real: el bot recortó parámetros).
   let via = ` en ${PAYMENT_PROVIDER}`;
   if (hayEnlacePago() && r.payment_code) {
+    const corto = `${appUrl()}/pay/${r.payment_code}`;
     via += conCuotas
-      ? `. Enlace para pagar el total: ${enlacePago(d, r.amount_due)} · Enlace para pagar la primera cuota: ${enlacePago(d, r.installment_amount!)}`
-      : `: ${enlacePago(d, r.amount_due)}`;
+      ? `. Enlace para pagar el total: ${corto} · Enlace para pagar solo la primera cuota: ${corto}?plan=cuota`
+      : `: ${corto}`;
   }
   const pagado = r.amount_paid > 0 ? ` Ya consta pagado ${money(r.amount_paid, cur)}.` : "";
-  return `Importe: ${plan}. Se paga${via}. El enlace ya lleva el código de pago ${r.payment_code} como referencia (si paga por otra vía, debe indicar ese código); con él el equipo identifica el cobro y confirma la inscripción.${pagado}`;
+  return `Importe: ${plan}. Se paga${via}. COPIA LOS ENLACES EXACTAMENTE, sin acortarlos ni cambiarlos. El enlace ya lleva el código de pago ${r.payment_code} como referencia (si paga por otra vía, debe indicar ese código); con él el equipo identifica el cobro y confirma la inscripción.${pagado}`;
 }
 
 const db = () => supabaseAdmin();

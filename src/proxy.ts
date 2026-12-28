@@ -14,7 +14,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // /api/whatsapp: webhook de Twilio, autenticado por firma HMAC, no por sesión.
 // /enroll y /api/enroll: ficha de inscripción pública, autenticada por token aleatorio.
 // /auth/: aterrizaje del enlace de invitación (set-password); sin sesión explica qué hacer.
-const PUBLIC_PATHS = ["/login", "/no-access", "/api/auth/", "/auth/", "/api/whatsapp/", "/enroll/", "/api/enroll"];
+const PUBLIC_PATHS = ["/login", "/no-access", "/api/auth/", "/auth/", "/api/whatsapp/", "/enroll/", "/api/enroll", "/pay/"];  // /pay/<código> (2026-12-28): redirección pública a Flywire
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p));

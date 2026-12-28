@@ -155,7 +155,8 @@ referencia. En Leads → Fichas de inscripción → «Importar cobros» se sube 
 de Flywire: el ERP busca el código en cada fila, ensaya con conteos y al aplicar
 registra cada cobro en `payments` (idempotente por id de pago), acumula lo pagado
 y marca la ficha «pagada» cuando cubre el importe; el lead pasa a «inscrito».
-El enlace de Flywire se construye por ficha (`src/lib/payment-link.ts`, Intelligent
+El bot y la ficha usan el enlace corto `/pay/<código>` (`?plan=cuota` para la primera
+cuota), que redirige al enlace de Flywire construido por ficha (`src/lib/payment-link.ts`, Intelligent
 Link): importe en centavos, datos del pagador y el código en el campo del portal,
 bloqueado. Requiere `supabase/016_pagos.sql`. Variables: `APP_CURRENCY=USD`,
 `PAYMENT_PROVIDER=Flywire`, `FLYWIRE_RECIPIENT` (código del portal),

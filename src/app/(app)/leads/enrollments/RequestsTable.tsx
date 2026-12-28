@@ -54,7 +54,7 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                 </td>
                 <td className="px-3 py-2">{r.program_name ?? "—"}{r.notes && <div className="text-xs text-slate-400">{r.notes}</div>}</td>
                 <td className="px-3 py-2 text-xs">
-                  <div className="font-mono font-semibold text-plum-dark">{r.payment_code ?? "—"}</div>
+                  <div className="font-mono font-semibold text-plum-dark">{r.payment_code ?? "—"}{r.payment_code && <a className="ml-1 font-sans font-normal text-plum hover:underline" href={`/pay/${r.payment_code}`} target="_blank" rel="noreferrer">enlace</a>}</div>
                   {r.amount_due != null ? (
                     <div className={r.amount_paid >= r.amount_due - 0.01 ? "text-emerald-700" : r.amount_paid > 0 ? "text-amber-700" : "text-slate-500"}>
                       {r.amount_paid.toLocaleString("es-ES", { minimumFractionDigits: 2 })} / {r.amount_due.toLocaleString("es-ES", { minimumFractionDigits: 2 })} {r.currency ?? ""}
