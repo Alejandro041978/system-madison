@@ -1,21 +1,28 @@
 import Link from "next/link";
 import { guardPage, puedeEditarPagina } from "@/lib/api-guard";
 import { supabaseAdmin } from "@/lib/supabase/server";
-import { fetchAll } from "@/lib/db";
 import { ENROLL_COLS, type EnrollmentRequest } from "@/lib/enroll";
 import { RequestsTable } from "./RequestsTable";
 import { ImportPayments } from "./ImportPayments";
+import { Pagination, pagina, rango } from "@/components/Pagination";
 import { PAYMENT_PROVIDER } from "@/lib/config";
 
 export const metadata = { title: "Inscripciones" };
 export const dynamic = "force-dynamic";
 
-export default async function EnrollmentRequestsPage() {
+export default async function EnrollmentRequestsPage({ searchParams }: PageProps<"/leads/enrollments">) {
   const identity = await guardPage("leads", "/leads/enrollments");
-  const filas = await fetchAll<EnrollmentRequest>(
-    supabaseAdmin().from("enrollment_requests").select(ENROLL_COLS).order("created_at", { ascending: false }),
-  );
-  const pendientes = filas.filter((f) => f.status === "completada").length;
+  const sp = await searchParams;
+  const page = pagina(sp);
+  const [desde, hasta] = rango(page);
+  const [pagRes, pend] = await Promise.all([
+    supabaseAdmin().from("enrollment_requests").select(ENROLL_COLS, { count: "exact" }).order("created_at", { ascending: false }).range(desde, hasta),
+    supabaseAdmin().from("enrollment_requests").select("id", { count: "exact", head: true }).eq("status", "completada"),
+  ]);
+  const filas = (pagRes.data ?? []) as EnrollmentRequest[];
+  const total = pagRes.count ?? filas.length;
+  const pendientes = pend.count ?? 0;
+  const href = (n: number) => (n > 1 ? `/leads/enrollments?page=${n}` : "/leads/enrollments");
 
   return (
     <div>
@@ -33,6 +40,7 @@ export default async function EnrollmentRequestsPage() {
         </div>
       </div>
       <RequestsTable filas={filas} canEdit={puedeEditarPagina(identity, "leads")} />
+      <div className="mt-3"><Pagination page={page} total={total} href={href} /></div>
     </div>
   );
 }
