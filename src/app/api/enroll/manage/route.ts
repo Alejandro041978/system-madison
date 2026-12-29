@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { guardApi } from "@/lib/api-guard";
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { fetchAll } from "@/lib/db";
-import { decidirFicha, importarCobros, ENROLL_COLS, type FilaCobro } from "@/lib/enroll";
+import { decidirFicha, editarFicha, importarCobros, ENROLL_COLS, type FilaCobro } from "@/lib/enroll";
 import { DomainError } from "@/lib/enrollments";
 
 /** Bandeja del equipo (page_key leads): listar y decidir fichas de inscripción. */
@@ -19,15 +19,17 @@ export async function GET(req: Request) {
   }
 }
 
-/** PATCH {id, action: confirmar_pago | formalizar | anular}. */
+/** PATCH {id, action: confirmar_pago | formalizar | anular | editar}. */
 export async function PATCH(req: Request) {
   const g = await guardApi(req, "leads");
   if (!g.ok) return g.response;
   const b = await req.json().catch(() => null);
-  if (!b?.id || !["confirmar_pago", "formalizar", "anular"].includes(b?.action)) {
+  if (!b?.id || !["confirmar_pago", "formalizar", "anular", "editar"].includes(b?.action)) {
     return NextResponse.json({ error: "id y action válidos son obligatorios" }, { status: 400 });
   }
   try {
+    // editar {program_name?, institution?} (2026-12-29): programa y convenio desde la bandeja.
+    if (b.action === "editar") return NextResponse.json(await editarFicha(b.id, { program_name: b.program_name, institution: b.institution }, g.identity.email));
     return NextResponse.json(await decidirFicha(b.id, b.action, g.identity.email));
   } catch (e) {
     if (e instanceof DomainError) return NextResponse.json({ error: e.message }, { status: e.status });

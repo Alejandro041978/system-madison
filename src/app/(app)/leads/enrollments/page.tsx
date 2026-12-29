@@ -15,10 +15,14 @@ export default async function EnrollmentRequestsPage({ searchParams }: PageProps
   const sp = await searchParams;
   const page = pagina(sp);
   const [desde, hasta] = rango(page);
-  const [pagRes, pend] = await Promise.all([
+  const [pagRes, pend, progs, convs] = await Promise.all([
     supabaseAdmin().from("enrollment_requests").select(ENROLL_COLS, { count: "exact" }).order("created_at", { ascending: false }).range(desde, hasta),
     supabaseAdmin().from("enrollment_requests").select("id", { count: "exact", head: true }).eq("status", "completada"),
+    supabaseAdmin().from("academic_programs").select("name").eq("active", true).order("name"),
+    supabaseAdmin().from("agreements").select("institution").eq("active", true).order("institution"),
   ]);
+  const programas = (progs.data ?? []).map((x) => x.name);
+  const instituciones = (convs.data ?? []).map((x) => x.institution);
   const filas = (pagRes.data ?? []) as EnrollmentRequest[];
   const total = pagRes.count ?? filas.length;
   const pendientes = pend.count ?? 0;
@@ -39,7 +43,7 @@ export default async function EnrollmentRequestsPage({ searchParams }: PageProps
           {puedeEditarPagina(identity, "leads") && <ImportPayments proveedor={PAYMENT_PROVIDER} />}
         </div>
       </div>
-      <RequestsTable filas={filas} canEdit={puedeEditarPagina(identity, "leads")} />
+      <RequestsTable filas={filas} canEdit={puedeEditarPagina(identity, "leads")} programas={programas} instituciones={instituciones} />
       <div className="mt-3"><Pagination page={page} total={total} href={href} /></div>
     </div>
   );

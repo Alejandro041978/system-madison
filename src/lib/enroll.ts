@@ -95,15 +95,56 @@ const db = () => supabaseAdmin();
 const appUrl = () => APP_URL;
 
 /** Crea (o reutiliza si hay una viva) la ficha de un teléfono y devuelve su URL. */
+/**
+ * Importe de una ficha (2026-12-28). Un dato, una función: el del convenio de
+ * la institución si tiene precio; si no, la tarifa general (MATRICULA_FEE).
+ */
+export async function importeParaInstitucion(institucion: string | null | undefined) {
+  const convenio = await convenioDe(institucion);
+  return convenio?.price != null && convenio.price > 0
+    ? { amount_due: convenio.price, currency: convenio.currency, installments: convenio.installments, installment_amount: convenio.installment_amount, institution: convenio.institution }
+    : { amount_due: MATRICULA_FEE > 0 ? MATRICULA_FEE : null, currency: APP_CURRENCY, installments: 1, installment_amount: null, institution: institucion ?? null };
+}
+
+/**
+ * Edición desde la bandeja (2026-12-29, caso real: una alumna de Neumann
+ * eligió «Otro programa / aún no lo sé» y su ficha quedó sin programa, y
+ * otra no fue reconocida como Neumann y quedó sin importe). El equipo fija
+ * el programa y/o el convenio; el importe se recalcula solo si la ficha no
+ * tiene ningún cobro, y la institución se copia al lead.
+ */
+export async function editarFicha(id: string, cambios: { program_name?: string | null; institution?: string | null }, actor: string): Promise<EnrollmentRequest> {
+  const { data: r } = await db().from("enrollment_requests").select(ENROLL_COLS).eq("id", id).maybeSingle();
+  if (!r) throw new DomainError("Ficha no encontrada", 404);
+  if (["formalizada", "anulada"].includes(r.status)) throw new DomainError(`La ficha está ${r.status}: ya no se edita`, 409);
+  const patch: Record<string, unknown> = {};
+  if (cambios.program_name !== undefined) {
+    const nombre = (cambios.program_name ?? "").trim();
+    if (nombre && !(await programasComerciales()).includes(nombre)) throw new DomainError("Programa desconocido", 400);
+    patch.program_name = nombre || null;
+  }
+  if (cambios.institution !== undefined) {
+    const inst = (cambios.institution ?? "").trim() || null;
+    if (inst) {
+      const { data: c } = await db().from("agreements").select("institution").eq("institution", inst).maybeSingle();
+      if (!c) throw new DomainError("Institución sin convenio registrado", 400);
+    }
+    if (r.amount_paid > 0) throw new DomainError("La ficha ya tiene cobros: el importe no se recalcula. Cambia el convenio antes del primer pago o ajusta las cuotas en el estado de cuenta", 409);
+    Object.assign(patch, await importeParaInstitucion(inst), { institution: inst });
+    if (r.lead_id) await db().from("sales_leads").update({ institution: inst }).eq("id", r.lead_id);
+  }
+  if (Object.keys(patch).length === 0) return r as EnrollmentRequest;
+  patch.notes = r.notes ? `${r.notes} · editada por ${actor}` : `editada por ${actor}`;
+  const { data, error } = await db().from("enrollment_requests").update(patch).eq("id", id).select(ENROLL_COLS).single();
+  if (error) throw new DomainError(error.message, 500);
+  return data as EnrollmentRequest;
+}
+
 export async function crearFicha(botKey: string, phone: string): Promise<{ url: string; nueva: boolean }> {
   const { data: lead } = await db().from("sales_leads").select("id, institution, name, email").eq("bot_key", botKey).eq("phone", phone).maybeSingle();
   const institucion = lead?.institution ?? (await adoptarInstitucionPorCorreo(botKey, phone, lead?.email));
 
-  // Importe (2026-12-28): el del convenio de su institución si lo tiene con precio; si no, la tarifa general.
-  const convenio = await convenioDe(institucion);
-  const importe = convenio?.price != null && convenio.price > 0
-    ? { amount_due: convenio.price, currency: convenio.currency, installments: convenio.installments, installment_amount: convenio.installment_amount, institution: convenio.institution }
-    : { amount_due: MATRICULA_FEE > 0 ? MATRICULA_FEE : null, currency: APP_CURRENCY, installments: 1, installment_amount: null, institution: institucion ?? null };
+  const importe = await importeParaInstitucion(institucion);
 
   const { data: viva } = await db().from("enrollment_requests")
     .select("token, status, expires_at, amount_paid, amount_due, full_name, email").eq("phone", phone)

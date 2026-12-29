@@ -12,7 +12,7 @@ const ESTADO: Record<string, { label: string; cls: string }> = {
   anulada: { label: "Anulada", cls: "bg-red-100 text-red-700" },
 };
 
-export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean }) {
+export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean; programas: string[]; instituciones: string[] }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -26,6 +26,17 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
     if (!res.ok) { setError(json.error ?? `Error ${res.status}`); return; }
     router.refresh();
   }
+
+  async function editar(r: EnrollmentRequest, cambios: Record<string, string | null>) {
+    setError(null); setBusy(r.id);
+    const res = await fetch("/api/enroll/manage", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, action: "editar", ...cambios }) });
+    const json = await res.json().catch(() => ({}));
+    setBusy(null);
+    if (!res.ok) { setError(json.error ?? `Error ${res.status}`); return; }
+    router.refresh();
+  }
+  const editable = (r: EnrollmentRequest) => p.canEdit && !["formalizada", "anulada"].includes(r.status);
+  const sel = "rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs max-w-[11rem]";
 
   return (
     <div className="space-y-3">
@@ -52,7 +63,16 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                     {r.email ? ` · ${r.email}` : ""}{r.document_number ? ` · ${r.document_type} ${r.document_number}` : ""}
                   </div>
                 </td>
-                <td className="px-3 py-2">{r.program_name ?? "—"}{r.notes && <div className="text-xs text-slate-400">{r.notes}</div>}</td>
+                <td className="px-3 py-2">
+                  {editable(r) ? (
+                    <select className={sel} disabled={busy === r.id} value={r.program_name && p.programas.includes(r.program_name) ? r.program_name : ""}
+                      onChange={(e) => editar(r, { program_name: e.target.value || null })} title="Programa en el que se matriculará">
+                      <option value="">{r.program_name ? `${r.program_name} (elige uno)` : "— programa —"}</option>
+                      {p.programas.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  ) : (r.program_name ?? "—")}
+                  {r.notes && <div className="text-xs text-slate-400">{r.notes}</div>}
+                </td>
                 <td className="px-3 py-2 text-xs">
                   <div className="font-mono font-semibold text-plum-dark">{r.payment_code ?? "—"}{r.payment_code && <a className="ml-1 font-sans font-normal text-plum hover:underline" href={`/pay/${r.payment_code}`} target="_blank" rel="noreferrer">enlace</a>}</div>
                   {r.amount_due != null ? (
@@ -62,7 +82,14 @@ export function RequestsTable(p: { filas: EnrollmentRequest[]; canEdit: boolean 
                       {r.amount_paid > 0 && r.amount_paid < r.amount_due - 0.01 && " · parcial"}
                     </div>
                   ) : <div className="text-slate-400">sin importe</div>}
-                  {r.institution && <div className="text-slate-400">{r.institution}</div>}
+                  {editable(r) && r.amount_paid === 0 ? (
+                    <select className={`${sel} mt-0.5`} disabled={busy === r.id} value={r.institution ?? ""}
+                      onChange={(e) => { if (confirm(`¿Aplicar ${e.target.value ? `el convenio de ${e.target.value}` : "la tarifa general"} a esta ficha? Se recalcula el importe.`)) editar(r, { institution: e.target.value || null }); }}
+                      title="Convenio: cambia el importe y las cuotas">
+                      <option value="">tarifa general</option>
+                      {p.instituciones.map((n) => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  ) : r.institution && <div className="text-slate-400">{r.institution}</div>}
                   {r.payment_reference && <div className="text-slate-400 font-mono">ref. {r.payment_reference}</div>}
                 </td>
                 <td className="px-3 py-2"><span className={`rounded px-1.5 py-0.5 text-xs ${ESTADO[r.status].cls}`}>{ESTADO[r.status].label}</span>

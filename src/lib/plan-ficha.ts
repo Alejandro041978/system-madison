@@ -109,14 +109,24 @@ async function convocatoriaPara(categoryId: string): Promise<{ id: string; name:
 /** Matrícula de la ficha: la existente del estudiante en ese programa, o una nueva. */
 async function matriculaDeFicha(f: EnrollmentRequest, student: Student, actor: string): Promise<{ enrollment: Enrollment; avisos: string[] }> {
   if (f.enrollment_id) { const e = await getEnrollment(f.enrollment_id); if (e) return { enrollment: e, avisos: [] }; }
-  if (!f.program_name || /^otro programa/i.test(f.program_name)) throw new DomainError("La ficha no tiene un programa concreto: edítalo antes de formalizar", 409);
-  const { data: prog } = await db().from("academic_programs").select("id, name, category_id, active").ilike("name", f.program_name).limit(1).maybeSingle();
-  if (!prog) throw new DomainError(`No existe el programa «${f.program_name}»`, 409);
+  const avisosPrograma: string[] = [];
+  let prog: { id: string; name: string; category_id: string; active: boolean } | null = null;
+  if (!f.program_name || /^otro programa/i.test(f.program_name)) {
+    // Si solo hay un programa activo (Madison: el de inglés), «aún no lo sé» es ese programa.
+    const { data: activos } = await db().from("academic_programs").select("id, name, category_id, active").eq("active", true).limit(2);
+    if ((activos ?? []).length !== 1) throw new DomainError("La ficha no tiene un programa concreto: elígelo en la fila de la ficha antes de formalizar", 409);
+    prog = activos![0];
+    avisosPrograma.push(`Programa asignado automáticamente: ${prog.name} (único activo).`);
+    await db().from("enrollment_requests").update({ program_name: prog.name }).eq("id", f.id);
+  } else {
+    prog = (await db().from("academic_programs").select("id, name, category_id, active").ilike("name", f.program_name).limit(1).maybeSingle()).data;
+    if (!prog) throw new DomainError(`No existe el programa «${f.program_name}»`, 409);
+  }
   const { data: dup } = await db().from("academic_student_enrollments").select("id").eq("student_id", student.id).eq("program_id", prog.id).maybeSingle();
-  if (dup) { const e = await getEnrollment(dup.id); if (e) return { enrollment: e, avisos: ["El estudiante ya tenía matrícula en este programa: se reutiliza."] }; }
+  if (dup) { const e = await getEnrollment(dup.id); if (e) return { enrollment: e, avisos: [...avisosPrograma, "El estudiante ya tenía matrícula en este programa: se reutiliza."] }; }
   const conv = await convocatoriaPara(prog.category_id);
   const { enrollment, avisos } = await crearMatricula({ student_id: student.id, program_id: prog.id, convocatoria_id: conv.id, actor });
-  return { enrollment, avisos: avisos.filter((a) => !/tarifa vigente|créditos/i.test(a)) }; // en Madison el precio viene de la ficha, no del tarifario
+  return { enrollment, avisos: [...avisosPrograma, ...avisos.filter((a) => !/tarifa vigente|créditos/i.test(a))] }; // en Madison el precio viene de la ficha, no del tarifario
 }
 
 /** Meses entre cuotas del convenio de la ficha (1 si no hay convenio). */
